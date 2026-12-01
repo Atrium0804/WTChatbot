@@ -16,7 +16,7 @@ Hoe je één [reviewronde](../../GLOSSARY.md) doorloopt: de vaste scenario's uit
 1. **Start de app lokaal, met een eigen database voor deze ronde.** Zo staat in de database alleen de feedback van deze ronde. De standaardlimiet van 10 berichten per uur is te laag voor een ronde, dus zet die tijdelijk hoger. Vervang `1` door het nummer van de ronde:
 
    ```powershell
-   $env:DATABASE_PATH = "data\reviewronde-261114.db"
+   $env:DATABASE_PATH = "data\reviewronde-large-fixeval.db"
    $env:RATE_LIMIT_PER_HOUR = "500"
    cd app
    python -m uvicorn main:app --port 8000 --reload

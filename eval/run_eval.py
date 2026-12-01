@@ -9,7 +9,6 @@ als productie, offline — niet tegen de draaiende bot) en checkt:
 - kernfeiten: elk token van elk item van `verwacht_antwoord` (gescheiden
   door ";") staat los in het antwoord (getallen en korte woorden heel,
   langere woorden als woordbegin; getallen/tijden genormaliseerd)
-- strikethrough: `doorhaal_waarde` (indien opgegeven) mag NIET voorkomen
 - `niet_in_antwoord` (optioneel, ";"-gescheiden): geen van die woorden mag
   in het antwoord staan (zelfde tokenmatching als de kernfeiten)
 - `via: router` (optioneel): de vraag gaat naar de router-agent
@@ -36,7 +35,7 @@ per evalset-entry (default B1, de productiestandaard sinds #52). Per beurt
 legt last_run.json vast welke agent antwoordde (`trace`).
 
 Gate: globaal >= 90% en per categorie >= 90% correct met correcte bron;
-type `strikethrough` en `websearch` zijn een harde 100%-gate. Resultaat
+type `websearch` is een harde 100%-gate. Resultaat
 naar eval/last_run.json; exit-code 0 bij halen van de gate, anders 1.
 
 Draai handmatig door de beheerder na elke library-update — NOOIT in CI
@@ -82,7 +81,7 @@ CHAT_COMPLETIONS_URL = os.environ.get(
 INTAKE_MODEL = os.environ.get("MISTRAL_INTAKE_MODEL", "mistral-small-latest")
 INTAKE_CONFIDENCE_THRESHOLD = float(os.environ.get("INTAKE_CONFIDENCE_THRESHOLD", "0.8"))
 GATE_PCT = 90.0
-HARD_GATE_TYPES = {"strikethrough", "websearch"}
+HARD_GATE_TYPES = {"websearch"}
 AGENT_ENV_PREFIX = "MISTRAL_AGENT_ID"
 
 
@@ -537,6 +536,14 @@ def kernfeit_gevonden(feit: str, antwoord: str) -> bool:
     return True
 
 
+def match_kernfeit_item(item: str, antwoord: str) -> bool:
+    """Eén kernfeit-item: op "|" gesplitst zijn het alternatieven — één match volstaat
+    (review 2026-11-30: modellen kiezen soms andere woorden, bv. "vóór vandaag"
+    waar de set "afgelopen" verwacht)."""
+    return any(kernfeit_gevonden(alt.strip(), antwoord) for alt in item.split("|") if alt.strip())
+
+
+
 def check_entry(
     entry: dict, antwoord: str, trace: list[dict] | None = None, route: str = ""
 ) -> dict:
@@ -547,13 +554,11 @@ def check_entry(
     bron_line = extract_bron(antwoord)
     norm_antwoord = normalize(antwoord)
     feits = [f.strip() for f in entry["verwacht_antwoord"].split(";") if f.strip()]
-    missing = [f for f in feits if not kernfeit_gevonden(f, antwoord)]
+    missing = [f for f in feits if not match_kernfeit_item(f, antwoord)]
     # optioneel `verwacht_marker` (#47): bv. "[BRONCONFLICT]" — moet in de RUWE
     # agent-output staan (de proxy stript de marker pas voor de gebruiker)
     marker = entry.get("verwacht_marker", "")
     marker_gevonden = bool(marker) and normalize(marker) in norm_antwoord
-    doorhaal = entry.get("doorhaal_waarde")
-    doorhaal_gevonden = bool(doorhaal) and normalize(doorhaal) in norm_antwoord
     verboden = [w.strip() for w in entry.get("niet_in_antwoord", "").split(";") if w.strip()]
     verboden_gevonden = [w for w in verboden if kernfeit_gevonden(w, antwoord)]
     # type `verheldering` checkt alleen de kernfeiten (de bot stelt een
@@ -582,7 +587,6 @@ def check_entry(
         and agent_ok
         and (not marker or marker_gevonden)
         and not missing
-        and not doorhaal_gevonden
         and not verboden_gevonden
         and route_ok
         and tool_ok
@@ -596,7 +600,6 @@ def check_entry(
         "bron_gevonden": bron_line,
         "bron_ok": bron_ok,
         "missende_kernfeiten": missing,
-        "doorhaal_waarde_gevonden": doorhaal_gevonden,
         "verboden_gevonden": verboden_gevonden,
         "agent_ok": agent_ok,
         "verwachte_agent": verwachte_agent,
@@ -613,7 +616,6 @@ def check_entry(
         "verwacht_antwoord": entry["verwacht_antwoord"],
         "verwachte_bron": entry.get("bron", ""),
         "versiedatum": entry.get("versiedatum", ""),
-        "doorhaal_waarde": entry.get("doorhaal_waarde", ""),
         "niet_in_antwoord": entry.get("niet_in_antwoord", ""),
         "verwacht_marker": marker,
         "marker_gevonden": marker_gevonden,

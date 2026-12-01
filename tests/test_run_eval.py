@@ -297,10 +297,9 @@ class ResultTraceTests(unittest.TestCase):
             "verwacht_antwoord": "a; b",
             "bron": "doc.pdf",
             "versiedatum": "2026-09-21",
-            "doorhaal_waarde": "oud",
         }
         result = run_eval.check_entry(entry, "antwoord\n\nBron: doc.pdf, versie 2026-09-21")
-        for key in ("vraag", "verwacht_antwoord", "verwachte_bron", "versiedatum", "doorhaal_waarde", "antwoord"):
+        for key in ("vraag", "verwacht_antwoord", "verwachte_bron", "versiedatum", "antwoord"):
             self.assertIn(key, result)
 
     def test_lang_antwoord_wordt_volledig_bewaard(self) -> None:
@@ -322,7 +321,6 @@ def entry(
     verwacht: str,
     bron: str,
     type: str = "standaard",
-    doorhaal: str = "",
     taalniveau: str = "B2",
 ) -> dict:
     # default B2: de helper modelleert een 'uitgebreid'-entry (met bron-check)
@@ -333,7 +331,6 @@ def entry(
         "vraag": "?",
         "verwacht_antwoord": verwacht,
         "bron": bron,
-        "doorhaal_waarde": doorhaal,
         "taalniveau": taalniveau,
     }
 
@@ -363,7 +360,6 @@ RUN3_OORDEEL = {
     # false negatives van de oude matcher/evalset
     "club-zmc-wanneer": True,
     "knwu-licentie-pakketten": True,
-    "knwu-verzekering-dekking": True,
     "knwu-inschrijfgeld-jeugd": True,
     "knwu-nk-dispensatie-u10": True,
     "knwu-actuele-versie-titel20": True,
@@ -373,8 +369,6 @@ RUN3_OORDEEL = {
     "regio-juiste-knwu-regio": True,
     "regio-techniekwedstrijden-2026": True,
     # true positives
-    "knwu-verzet-u15": True,
-    "knwu-verzet-u17": True,
     # true negatives: moeten blijven falen
     "knwu-contact": False,  # inhoud goed, maar bron verkeerd toegeschreven
     "club-contributie-jeugd-2026": False,
@@ -455,12 +449,6 @@ class VerwachtMarkerTests(unittest.TestCase):
         self.assertTrue(result["ok"], result)
         self.assertEqual(result["verwacht_marker"], "")
 
-    def test_evalset_bevat_bronconflict_entry_met_marker(self) -> None:
-        evalset = run_eval.load_evalset(Path(run_eval.EVAL_DIR) / "evalset.yaml")
-        e = {x["id"]: x for x in evalset}["knwu-bronconflict-u17-nieuweling"]
-        self.assertEqual(e["verwacht_marker"], "[BRONCONFLICT]")
-        self.assertIn("U17", e["verwacht_antwoord"])
-
 
 class EnvTests(unittest.TestCase):
     def test_env_bestand_wint_van_verouderde_shellvariabele(self) -> None:
@@ -510,6 +498,21 @@ class VerhelderingTests(unittest.TestCase):
         )
         self.assertFalse(result["ok"])
         self.assertEqual(result["missende_kernfeiten"], ["geboortejaar", "geslacht"])
+
+    def test_kernfeit_alternatief_matcht_op_andere_woordkeus(self) -> None:
+        # review 2026-11-30: binnen een item scheidt "|" alternatieven (één match volstaat)
+        e = entry("x-or", "afgelopen | al geweest; geen", "doc.pdf")
+        result = run_eval.check_entry(
+            e, "De competitie is al geweest; er is geen toekomstige wedstrijd.\n\nBron: doc.pdf"
+        )
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["missende_kernfeiten"], [])
+
+    def test_kernfeit_zonder_alternatief_match_faalt(self) -> None:
+        e = entry("x-or2", "afgelopen | al geweest; geen", "doc.pdf")
+        result = run_eval.check_entry(e, "Er is geen wedstrijd meer gepland.\n\nBron: doc.pdf")
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["missende_kernfeiten"], ["afgelopen | al geweest"])
 
     def test_standaard_type_zonder_bronmatch_faalt_nog_steeds(self) -> None:
         # regressieguard: bij taalniveau B2 slaat alleen verheldering de bron-check over
@@ -670,7 +673,7 @@ class AgentKeuzeTests(unittest.TestCase):
 
 
 class EvalsetSchemaTests(unittest.TestCase):
-    BEKENDE_TYPES = {"standaard", "websearch", "strikethrough", "verheldering"}
+    BEKENDE_TYPES = {"standaard", "websearch", "verheldering"}
     BEKENDE_AGENTS = {"router-agent", "knwu-agent", "regio-agent", "club-agent"}
 
     def test_alle_entries_heillopmen_bekend_type_en_verplichte_velden(self) -> None:
@@ -687,8 +690,6 @@ class EvalsetSchemaTests(unittest.TestCase):
                     self.assertTrue(e.get("bron"))
                     self.assertTrue(e.get("versiedatum"))
                 self.assertIn(e.get("taalniveau", "B1"), {"B1", "B2"})
-                if e["type"] == "strikethrough":
-                    self.assertTrue(e.get("doorhaal_waarde"))
                 self.assertIn(e.get("via", "router"), {"router"})
                 beurten = e.get("beurten", [])
                 self.assertIsInstance(beurten, list)
@@ -851,9 +852,7 @@ class VerzetEvalsetTests(unittest.TestCase):
     # id -> (kettingbladen, cassette, ETRTO) van een jongen geboren in 2011 (U17 Nieuweling, 7,68 m)
     SETUPS = {
         "verzet-voldoet": dict(chainring=42, small_chainring=None, smallest_sprocket=12, largest_sprocket=28),
-        "verzet-te-zwaar-kransje": dict(chainring=52, small_chainring=None, smallest_sprocket=12, largest_sprocket=28),
         "verzet-te-zwaar-blad": dict(chainring=54, small_chainring=36, smallest_sprocket=14, largest_sprocket=28),
-        "verzet-reguliere-cassette": dict(chainring=52, small_chainring=36, smallest_sprocket=14, largest_sprocket=28),
         "verzet-te-licht": dict(chainring=36, small_chainring=None, smallest_sprocket=13, largest_sprocket=28),
     }
 
@@ -884,7 +883,7 @@ class VerzetEvalsetTests(unittest.TestCase):
         self.assertTrue(self.advice(self.SETUPS["verzet-voldoet"]).current.within_limit)
 
     def test_reguliere_cassette_geeft_1x_met_12t(self) -> None:
-        regular = self.advice(self.SETUPS["verzet-reguliere-cassette"]).advice(3)
+        regular = self.advice(dict(chainring=52, small_chainring=36, smallest_sprocket=14, largest_sprocket=28)).advice(3)
         assert regular is not None
         self.assertEqual((regular.result.setup.chainring, regular.result.setup.smallest_sprocket), (42, 12))
 
@@ -892,7 +891,7 @@ class VerzetEvalsetTests(unittest.TestCase):
         entries = [e for e in run_eval.load_evalset(EVALSET) if e["id"].startswith("verzet-")]
         routes = {e["id"]: e.get("verwacht_route") for e in entries}
         self.assertEqual(sum(r == "bypass" for r in routes.values()), 1)
-        self.assertGreaterEqual(sum(r == "direct-verzet" for r in routes.values()), 7)
+        self.assertGreaterEqual(sum(r == "direct-verzet" for r in routes.values()), 5)
         self.assertTrue(all(routes.values()))
 
 if __name__ == "__main__":

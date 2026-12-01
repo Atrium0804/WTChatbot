@@ -349,11 +349,7 @@ def _supported_seasons(today: date) -> tuple[_Season, _Season]:
 
 
 def _gender_in_message(message: str) -> _Gender | None:
-    boys = re.search(r"\b(jongen(?:s)?|zoon)\b", message, re.IGNORECASE) is not None
-    girls = re.search(r"\b(meisje(?:s)?|dochter)\b", message, re.IGNORECASE) is not None
-    if boys == girls:
-        return None
-    return "jongens" if boys else "meisjes"
+    return message_recognition.gender_in_message(message)
 
 
 def _discipline_in_message(message: str) -> tuple[_SupportedDiscipline | None, bool]:

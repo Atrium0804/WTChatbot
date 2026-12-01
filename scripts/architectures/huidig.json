@@ -45,8 +45,9 @@
       "name": "verzet-agent",
       "description": "Verzet-agent: controleert en past het verzet van een fiets aan (wegwielrennen) met de rekentool bereken_verzet",
       "prompt_files": ["_shared.md", "verzet-agent.md"],
-      "model": "mistral-small-latest",
-      "reasoning_effort": "none",
+      "model": "mistral-large-latest",
+      "reasoning_effort": "low",
+
       "library": null,
       "websearch": false,
       "function_tools": ["bereken_verzet"]

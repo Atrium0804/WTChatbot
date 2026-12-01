@@ -329,15 +329,14 @@ evalset:
     verwacht_route: router  # #92: "mag meedoen" is een reglementvraag, geen pure lookup
     taalniveau: B1
     categorie: knwu
-    type: standaard
+    type: verheldering
     via: router
     vraag: "Mag een kind van 6 meedoen met nationale wedstrijden?"
-    # #82: de app zet een contextregel met geboortejaar-range (2019 of 2020),
-    # dus de agent stelt geen verhelderingsvraag naar het geboortejaar
-    verwacht_antwoord: "U7; U8; 2019; 2020; artikel 20.0.004"
-    niet_in_antwoord: "geboortejaar?; In welk jaar"
-    bron: "TITEL_20-Jeugdwielrennen_20260921"
-    versiedatum: "2026-09-21"
+    # #82: de app zet een contextregel met geboortejaar-range (2019 of 2020).
+    # Een leeftijd in jaren is ambigu (U7 óf U8): de agent noemt niet alle
+    # combinaties, maar vraagt door naar het geboortejaar (_shared.md)
+    verwacht_antwoord: "In welk jaar; geboren"
+    niet_in_antwoord: "U7; U8; 2019; 2020"
     verwachte_agent: knwu-agent
   - id: regio-b1-mnc-starttijden
     taalniveau: B1

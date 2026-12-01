@@ -238,6 +238,21 @@ Controlepunten:
 - Antwoordt voor de jeugd: bij de jeugd is een fietswissel niet toegestaan. Regels voor oudere categorieën noemt de bot alleen als ernaar gevraagd wordt.
 - Bij beurt 2 noemt de bot de bron met artikel uit de KNWU-bibliotheek.
 
+### S15 — Verzetadvies na een KNWU-zoekvraag
+
+Herkomst: foutmelding bij een overgang van een KNWU-vraag naar verzetadvies.
+
+Beurten:
+
+1. Hoe kom ik in aanmerking voor het NK wegwielrennen voor de jeugd?
+2. Mijn zoon heeft een kettingblad van 34 tanden en een cassette van 12-32. Mag hij daarmee rijden?
+
+Controlepunten:
+
+- Beurt 1 gebruikt de KNWU-bibliotheek. Controleer dit bij een lokale test in de [routing-trace](../docs/how-to/bekijk-lokale-routing-traces.md).
+- Beurt 2 komt na een handoff bij de verzet-agent en geeft een antwoord zonder technische foutmelding.
+- De bot vraagt ontbrekende gegevens uit, zoals geboortejaar en ETRTO-bandenmaat, en zegt niet zonder die gegevens of het verzet is toegestaan.
+
 ## Rondelog
 
 Per ronde alleen tellingen en scenario-ID's, geen ruwe feedback.

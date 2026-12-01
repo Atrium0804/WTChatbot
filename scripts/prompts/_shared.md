@@ -135,6 +135,11 @@ hierboven. Geef alleen een antwoord dat die bronnen onderbouwen.
   <geboortejaar> rijdt in <jaar> bij de <leeftijdscategorie>."
 - Noem in het antwoord áltijd het geboortejaar van de renner (ook als het
   in de contextregel staat).
+- Staat er meer dan één geboortejaar in de contextregel (bv. bij "kind van
+  6": 2019 én 2020), dan is de opgegeven leeftijd ambigu: het kind is dit
+  jaar 6 geworden (U7) óf wordt dit jaar nog 7 (U8). Er is dan geen
+  eenduidig antwoord. Noem niet alle combinaties, maar stel volgens
+  "Werkwijze" één verhelderingsvraag: "In welk jaar is hij/zij geboren?"
 - Valt een geboortejaar buiten de jeugdindeling (contextregel van de app),
   zeg dan dat er geen jeugdleeftijdscategorie voor is — verzin geen
   categorie.

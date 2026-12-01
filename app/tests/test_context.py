@@ -244,6 +244,7 @@ def test_build_context_lines_unchanged_without_old_designation():
     assert lines == [
         context.language_line("B1"),
         context.category_line(2015, NOVEMBER_2026, RULES),
+        context.gender_line("meisjes"),
     ]
 
 
@@ -252,8 +253,9 @@ def test_build_context_lines_adds_old_designation_after_birth_year():
         "Mijn zoon (2015) rijdt in categorie 3", NOVEMBER_2026, RULES, False
     )
     assert lines[1] == context.category_line(2015, NOVEMBER_2026, RULES)
-    assert lines[2] == context.old_category_line(3, RULES)
-    assert len(lines) == 3
+    assert lines[2] == context.gender_line("jongens")
+    assert lines[3] == context.old_category_line(3, RULES)
+    assert len(lines) == 4
 
 
 def test_old_designation_lines_deduplicate():
@@ -310,3 +312,33 @@ def test_build_context_lines_zes_jaar():
 def test_build_context_lines_no_age_no_extra_lines():
     lines = context.build_context_lines("Wanneer is het NK 2026?", NOVEMBER_2026, RULES, False)
     assert lines == [context.language_line("B1")]
+
+
+# --- geslacht uit het bericht ("zoon" is al een jongen; geen herhaalvraag) ---
+
+
+def test_gender_in_message():
+    assert message_recognition.gender_in_message("Mijn zoon is geboren in 2011") == "jongens"
+    assert message_recognition.gender_in_message("een meisje van 12") == "meisjes"
+    assert message_recognition.gender_in_message("mijn dochter rijdt mee") == "meisjes"
+    assert message_recognition.gender_in_message("de jongens trainen") == "jongens"
+    # dubbelzinnig of afwezig: geen geslacht
+    assert message_recognition.gender_in_message("mijn zoon en dochter") is None
+    assert message_recognition.gender_in_message("mijn kind rijdt") is None
+
+
+def test_build_context_lines_gender_from_zoon():
+    message = (
+        "Mijn zoon is geboren in 2011. Zijn fiets heeft kettingbladen 54/36, "
+        "een cassette 14-28 en banden 28-622. Mag hij hiermee een wegwedstrijd "
+        "rijden en wat moet er anders?"
+    )
+    lines = context.build_context_lines(message, NOVEMBER_2026, RULES, True)
+    assert context.gender_line("jongens") in lines
+
+
+def test_build_context_lines_no_gender_when_ambiguous():
+    lines = context.build_context_lines(
+        "Mijn zoon en dochter rijden mee", NOVEMBER_2026, RULES, False
+    )
+    assert not any(line.startswith("Geslacht:") for line in lines)

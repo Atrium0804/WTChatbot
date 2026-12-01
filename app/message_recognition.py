@@ -1,6 +1,7 @@
-"""Herken gedeelde leeftijds- en categorienotaties in gebruikersberichten."""
+"""Herken gedeelde leeftijds-, categorie- en geslachtsnotaties in gebruikersberichten."""
 
 import re
+from typing import Literal
 
 _BARE_YEAR_MESSAGE = re.compile(r"^\s*(?:19|20)\d{2}\s*[.?!]*\s*$")
 _DUTCH_NUMBERS = {
@@ -24,6 +25,21 @@ _CALENDAR_PATTERN = re.compile(
     r"\bMU(\d{1,2})\s*(?:[,/&]|\ben\b)?\s*VU(\d{1,2})\b|\b([MV])U(\d{1,2})\b",
     re.IGNORECASE,
 )
+_GENDER_BOYS_PATTERN = re.compile(r"\b(jongen(?:s)?|zoon)\b", re.IGNORECASE)
+_GENDER_GIRLS_PATTERN = re.compile(r"\b(meisje(?:s)?|dochter)\b", re.IGNORECASE)
+
+
+def gender_in_message(message: str) -> Literal["jongens", "meisjes"] | None:
+    """Geslacht als het bericht ondubbelzinnig is: "zoon"/"jongen" -> jongens.
+
+    None als beide of geen van beide voorkomen ("mijn zoon en dochter" is
+    dubbelzinnig en mag geen geslacht opleveren).
+    """
+    boys = _GENDER_BOYS_PATTERN.search(message) is not None
+    girls = _GENDER_GIRLS_PATTERN.search(message) is not None
+    if boys == girls:
+        return None
+    return "jongens" if boys else "meisjes"
 
 
 def _parse_age(token: str) -> int | None:

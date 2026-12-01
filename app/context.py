@@ -9,6 +9,9 @@ deterministische contextregels toe onder het bericht van de gebruiker:
 - bij elk bericht met een geboortejaar: de leeftijdscategorie (weg en
   veld) en de licentie — ook als het geboortejaar buiten de jeugdindeling
   valt (dan: "valt buiten de jeugdindeling");
+- bij elk bericht met een ondubbelzinnig geslachtswoord ("zoon", "dochter",
+  "jongen", "meisje"): het geslacht, zodat agents er niet opnieuw naar
+  vragen ("mijn zoon" is al een jongen);
 - bij elk bericht met een oude aanduiding ("categorie 3", "cat. 3",
   "nieuwelingen") of een aanduiding uit de KNWU-wedstrijdkalender
   ("MU12, VU13"): de nieuwe leeftijdscategorie (issue #61).
@@ -117,6 +120,13 @@ def category_line(birth_year: int, today: date, rules: dict) -> str:
     )
 
 
+def gender_line(gender: str) -> str:
+    return (
+        f"Geslacht: {gender}, herkend door de app uit het bericht. "
+        "Gebruik dit geslacht en vraag er niet opnieuw naar."
+    )
+
+
 def old_category_line(number: int, rules: dict) -> str | None:
     if number == 0:
         first = knwu_categories.old_category_groups(1, rules) or []
@@ -216,6 +226,9 @@ def build_context_lines(
             if birth_year not in seen_birth_years:
                 seen_birth_years.add(birth_year)
                 lines.append(category_line(birth_year, today, rules))
+    gender = message_recognition.gender_in_message(message)
+    if gender is not None:
+        lines.append(gender_line(gender))
     lines.extend(old_designation_lines(message, rules))
     return lines
 

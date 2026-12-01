@@ -359,7 +359,10 @@ class CheckEntryRun3Tests(unittest.TestCase):
 RUN3_OORDEEL = {
     # false negatives van de oude matcher/evalset
     "club-zmc-wanneer": True,
-    "knwu-licentie-pakketten": True,
+    # 2026-11-18: de agent verwijst voor tarieven naar de tarievenpagina; het
+    # run-3-antwoord noemde de bedragen uit de PDF en faalt nu dus
+    "knwu-licentie-pakketten": False,
+    "knwu-verzekering-dekking": True,
     "knwu-inschrijfgeld-jeugd": True,
     "knwu-nk-dispensatie-u10": True,
     "knwu-actuele-versie-titel20": True,
@@ -673,7 +676,7 @@ class AgentKeuzeTests(unittest.TestCase):
 
 
 class EvalsetSchemaTests(unittest.TestCase):
-    BEKENDE_TYPES = {"standaard", "websearch", "verheldering"}
+    BEKENDE_TYPES = {"standaard", "websearch", "verheldering", "strikethrough"}
     BEKENDE_AGENTS = {"router-agent", "knwu-agent", "regio-agent", "club-agent"}
 
     def test_alle_entries_heillopmen_bekend_type_en_verplichte_velden(self) -> None:

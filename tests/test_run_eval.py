@@ -676,7 +676,7 @@ class AgentKeuzeTests(unittest.TestCase):
 
 
 class EvalsetSchemaTests(unittest.TestCase):
-    BEKENDE_TYPES = {"standaard", "websearch", "verheldering"}
+    BEKENDE_TYPES = {"standaard", "websearch", "verheldering", "strikethrough"}
     BEKENDE_AGENTS = {"router-agent", "knwu-agent", "regio-agent", "club-agent"}
 
     def test_alle_entries_heillopmen_bekend_type_en_verplichte_velden(self) -> None:

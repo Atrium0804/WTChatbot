@@ -163,14 +163,6 @@ def build_tools(agent: AgentConfig, library_ids: dict[str, str]) -> list[dict]:
     return tools
 
 
-def completion_args_for(agent: AgentConfig, config: Config) -> dict:
-    """Globale completion_args, met de per-agent reasoning_effort erover als die gezet is."""
-    args = dict(config["completion_args"])
-    if "reasoning_effort" in agent:
-        args["reasoning_effort"] = agent["reasoning_effort"]
-    return args
-
-
 def load_prompt(prompts_dir: Path, agent: AgentConfig) -> str:
     """Concatenate the agent's prompt files (in order) into one instructions string."""
     parts: list[str] = []

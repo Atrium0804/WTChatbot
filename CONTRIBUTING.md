@@ -15,14 +15,17 @@ Dit bestand beschrijft **wat** je doet bij een bijdrage. **Hoe** je code schrijf
 
 ## Werkwijze per agentsessie
 
-Elke agentsessie werkt op een **featurebranch**. Nooit werken of committen op `main`. Staat de checkout op `main`, maak dan eerst een branch aan:
+Elke agentsessie werkt op een **featurebranch**. Nooit werken of committen op `main`.
+
+- Maak **niet zelfstandig** een eigen branch aan: vraag de gebruiker eerst of de huidige branch gebruikt kan worden (de checkout kan op een branch van een andere sessie staan). Staat de checkout op `main`, maak dan — na accord van de gebruiker — eerst een branch aan:
 
 ```powershell
 git switch -c issue-<nr>-<korte-naam> main
 ```
 
 - De agent maakt zelf geen worktrees aan. Wil je sessies parallel laten draaien, start de agent dan zelf vanuit een eigen worktree (`git worktree add ..\WTChatbot-<issue> -b issue-<nr>-<korte-naam> main`); die deelt de `.git`-config, maar niet `.venv` of `.env`.
-- Eenmalig per clone: `git config core.hooksPath .githooks`. De hook `.githooks/pre-commit` weigert dan commits op `main`. Dit dekt alleen lokaal werk; `main` is op GitHub al beschermd.
+- `main` is op GitHub een **protected branch**: een directe push naar `main` wordt geweigerd (GH006) en merge commits zijn op `main` niet toegestaan. Wijzigingen gaan daarom **altijd via een pull request**; merge de PR met squash (of rebase) nadat de verplichte statuschecks groen zijn.
+- Eenmalig per clone: `git config core.hooksPath .githooks`. De hook `.githooks/pre-commit` weigert dan commits op `main`. Dit dekt alleen lokaal werk; de branch protection op GitHub dekt de rest.
 
 ## Flowkeuze per issue
 

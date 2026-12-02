@@ -666,7 +666,7 @@ class AgentKeuzeTests(unittest.TestCase):
         e = {x["id"]: x for x in evalset}["knwu-verheldering-licentie-via-router"]
         self.assertEqual(e["via"], "router")
         self.assertEqual(e["categorie"], "knwu")
-        self.assertEqual(e["verwacht_antwoord"], "geboortejaar")
+        self.assertEqual(e["verwacht_antwoord"], "geboortejaar | geboren")
         self.assertEqual(
             e["niet_in_antwoord"], "MNC; Hans van den Hengel; WTC Woerden; discipline; geslacht"
         )

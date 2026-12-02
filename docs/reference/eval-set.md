@@ -72,7 +72,7 @@ Websearch-vragen krijgen 300 s timeout en 3 pogingen, overige vragen 180 s en 2 
 
 ## Contextregels
 
-Elk bericht krijgt dezelfde contextregels als in productie (`app/context.py`): per bericht het taalniveau van de entry (`taalniveau`, default B1 — sinds issue #52 de productiestandaard), bij de eerste beurt de datum, bij een geboortejaar uit de jeugdindeling de leeftijdscategorie (weg en veld) en de licentie, en bij een oude aanduiding of kalenderaanduiding ("categorie 3", "MU12, VU13") de nieuwe leeftijdscategorie. Als datum geldt de `peildatum` uit `evalset.yaml`, niet de rundatum; daarmee rekent de runner ook het bypass-antwoord en de seizoenen uit.
+Elk bericht krijgt dezelfde contextregels als in productie (`app/context.py`): per bericht het taalniveau van de entry (`taalniveau`, default B1 — sinds issue #52 de productiestandaard), bij de eerste beurt de datum, bij een geboortejaar uit de jeugdindeling de leeftijdscategorie (weg en veld) en de licentie, bij een leeftijd in jaren zonder geboortejaar een regel dat het geboortejaar onbekend is (vraag het eerst), en bij een oude aanduiding of kalenderaanduiding ("categorie 3", "MU12, VU13") de nieuwe leeftijdscategorie. Als datum geldt de `peildatum` uit `evalset.yaml`, niet de rundatum; daarmee rekent de runner ook het bypass-antwoord en de seizoenen uit.
 
 ## Route spiegelen (#91/#92)
 

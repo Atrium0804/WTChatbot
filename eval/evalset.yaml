@@ -109,12 +109,13 @@ evalset:
   #   niet_in_antwoord: "72; 135"
   #   bron: "TITEL_20-Jeugdwielrennen_20260921 | kenniscentrum.knwu.nl/Tarieven-KNWU"
   #   versiedatum: "2026"
+
   - id: knwu-verzekering-dekking
     taalniveau: B2
     categorie: knwu
     type: websearch
     vraag: "Wat is er verzekerd bij een Basis-licentie versus een Premium-licentie?"
-    verwacht_antwoord: "aansprakelijk; Basis; Premium; wereldwijd"
+    verwacht_antwoord: "Regionale wedstrijden; Basis; Premium; wereldwijd"
     bron: "kenniscentrum.knwu.nl/verzekeringen"
     versiedatum: "2026"
   - id: knwu-verzet-u15
@@ -191,7 +192,7 @@ evalset:
     vraag: "Welke licentie moet ik aanvragen voor mijn zoon?"
     # alleen het geboortejaar bepaalt de licentie (Titel 20 art. 20.0.002);
     # geen routeringsvraag en geen vragen naar discipline of geslacht (#38)
-    verwacht_antwoord: "geboortejaar"
+    verwacht_antwoord: "geboortejaar | geboren"
     niet_in_antwoord: "MNC; Hans van den Hengel; WTC Woerden; discipline; geslacht"
   - id: knwu-verheldering-categorie-via-router
     verwacht_route: router  # #92: via: router forceert de router-route
@@ -378,12 +379,14 @@ evalset:
     type: verheldering
     via: router
     vraag: "Mag een kind van 6 meedoen met nationale wedstrijden?"
-    # #82: de app zet een contextregel met geboortejaar-range (2019 of 2020).
-    # Een leeftijd in jaren is ambigu (U7 óf U8): de agent noemt niet alle
-    # combinaties, maar vraagt door naar het geboortejaar (_shared.md)
-    verwacht_antwoord: "In welk jaar; geboren"
-    niet_in_antwoord: "U7; U8; 2019; 2020"
-    verwachte_agent: knwu-agent
+    # #82: een leeftijd in jaren is ambigu (U7 óf U8). De app zet een
+    # contextregel "geboortejaar onbekend, vraag het eerst" (context.py) in
+    # plaats van categorieregels voor 2019 én 2020; daarmee antwoordde het model
+    # soms voor beide jaren. 2026-12-02: de router mag de geboortejaarvraag zelf
+    # stellen (zie knwu-verheldering-categorie-via-router); "agent" vangt
+    # doorstuurtekst van de router.
+    verwacht_antwoord: "In welk jaar; geboren | geboortejaar"
+    niet_in_antwoord: "U7; U8; 2019; 2020; agent"
   - id: regio-b1-mnc-starttijden
     taalniveau: B1
     categorie: regio

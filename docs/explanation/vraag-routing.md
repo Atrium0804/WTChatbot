@@ -77,7 +77,7 @@ De chatrenderer ondersteunt alleen koppen, **vet**, platte lijsten, links en é�
 
 ## Contextregels bij de LLM-routes
 
-Ook als een vraag naar een agent gaat, rekent de app zelf: `app/context.py` voegt deterministische contextregels toe onder het gebruikersbericht — het taalniveau (B1/B2), bij een nieuwe conversatie de datum, per geboortejaar de leeftijdscategorie (weg én veldritseizoen) en licentie, en vertalingen van oude/kalender-aanduidingen (#44, #61). De agents hoeven dus geen categorie uit te rekenen.
+Ook als een vraag naar een agent gaat, rekent de app zelf: `app/context.py` voegt deterministische contextregels toe onder het gebruikersbericht — het taalniveau (B1/B2), bij een nieuwe conversatie de datum, per geboortejaar de leeftijdscategorie (weg én veldritseizoen) en licentie, bij een leeftijd in jaren zonder geboortejaar ("kind van 6") een regel dat het geboortejaar onbekend is en de agent eerst daarnaar vraagt (#82), en vertalingen van oude/kalender-aanduidingen (#44, #61). De agents hoeven dus geen categorie uit te rekenen.
 
 ## Agents, tools en handoffs
 

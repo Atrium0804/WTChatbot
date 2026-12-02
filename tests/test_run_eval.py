@@ -871,11 +871,13 @@ class VerzetEvalsetTests(unittest.TestCase):
         for entry_id, setup in self.SETUPS.items():
             with self.subTest(entry_id):
                 entry = entries[entry_id]
-                expected = {t for t in run_eval.tokens(entry["verwacht_antwoord"]) if "," in t}
-                self.assertTrue(expected)
-                self.assertLessEqual(
-                    {run_eval._canoniek(n) for n in expected}, {run_eval._canoniek(n) for n in self.numbers(self.advice(setup))}
-                )
+                berekend = {run_eval._canoniek(n) for n in self.numbers(self.advice(setup))}
+                items = [i for i in entry["verwacht_antwoord"].split(";") if "," in i]
+                self.assertTrue(items)
+                for item in items:
+                    # "5,90 | 5,9": alternatieven, één ervan moet uit de rekenmodule komen
+                    alternatieven = [{t for t in run_eval.tokens(alt) if "," in t} for alt in item.split("|")]
+                    self.assertTrue(any(alt and alt <= berekend for alt in alternatieven), item)
 
     def test_ruim_te_licht_is_te_licht_en_voldoet_niet(self) -> None:
         self.assertTrue(self.advice(self.SETUPS["verzet-te-licht"]).too_light)

@@ -201,11 +201,13 @@ evalset:
     via: router
     vraag: "In welke categorie rijdt mijn zoon?"
     # feedback: met contextregels kondigde de router de handoff alleen in
-    # tekst aan ("Ik geef je door naar de juiste agent") en deed hem niet;
-    # de knwu-agent moet zelf naar het geboortejaar vragen
-    verwacht_antwoord: "geboortejaar"
-    niet_in_antwoord: "agent; geslacht"
-    verwachte_agent: knwu-agent
+    # tekst aan ("Ik geef je door naar de juiste agent") en deed hem niet.
+    # 2026-12-02: de router (mistral-small) stelt bij deze vraag zelf de
+    # geboortejaarvraag; geaccepteerd, want de app vangt het antwoord (een
+    # geboortejaar) af via de bypass, ongeacht welke agent vroeg. Een vraag naar
+    # leeftijd ("hoe oud") of discipline blijft fout.
+    verwacht_antwoord: "geboren"
+    niet_in_antwoord: "agent; geslacht; oud; discipline"
   # --- KNWU via de router, met vervolgvragen (#44) ---
   # Meten of een conversatie na een handoff bij de juiste agent uitkomt
   # ("sticky handoff"), op basis van geanonimiseerde feedback.

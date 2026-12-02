@@ -1,0 +1,98 @@
+# Componentkaart
+
+> [!WARNING]
+> Deze pagina is door AI gegenereerd en nog niet door een mens gereviewd.
+
+De app bestaat uit zeven componenten met elk een eigen interface en test-opervlak. Deze
+kaart is de gids voor elke wijziging: elk ticket benoemt de component die het aanraakt en
+de interface die het wijzigt. De v2-herinrichting (één agent, app-zijdse orkestratie) is
+besloten in [ADR-0011](../adr/0011-v2-een-agent-app-zijdse-orkestratie.md); de kaart hieronder
+beschrijft de huidige (v1) plek van elke module, het v2-doel en het verdict: **hergebruik**,
+**verbeteren** of **rebuild**.
+
+Termen als *route*, *intake*, *bypass*, *fase* en *seam* staan in
+[GLOSSARY.md](../../GLOSSARY.md); hoe een vraag vandaag geroute wordt in
+[vraag-routing.md](vraag-routing.md).
+
+## Samenhang
+
+```mermaid
+flowchart LR
+    GUI[static/<br/>chat-UI/PWA] --> WEB[web/<br/>routes, jobs, security]
+    WEB --> DOMAIN[domain/<br/>deterministische kern]
+    WEB --> CHAT[chat/<br/>turn-loop, fasen, conversation-store]
+    CHAT --> LLM[llm/<br/>neutrale event-interface + adapters]
+    CHAT --> KNOW[knowledge/<br/>corpus + retrieval]
+    CHAT --> DOMAIN
+    WEB --> FB[feedback/<br/>store, tracing, performance]
+```
+
+## Componenten
+
+### `app/domain/` — deterministische kern
+
+- **v1:** `verzet_advies.py`, `knwu_categories.py`, `message_recognition.py`,
+  `lookups.py` + `knwu_categories.json`. Antwoorden leeftijdscategorie-, licentie- en
+  verzetvragen zonder LLM-call (route `bypass`).
+- **Interface:** pure functies; invoer gebruikersbericht + lookup-toestand, uitvoer
+  antwoord of `NeedsInput`.
+- **v2-verdict: hergebruik** — ongewijzigd; de v2-agent gebruikt `bereken_verzet` als tool.
+
+### `app/web/` — proxy
+
+- **v1:** `main.py` — routes (`/chat`, `/feedback`, `/healthz`, `/chat/status`), security
+  headers, rate limit, background-jobs, turn-orkestratie.
+- **v2-verdict: verbeteren** — blijft FastAPI-proxy; orkestratie verhuist naar `chat/`,
+  zelf blijft routes + security + job-model. Nieuw: `FLOW`-feature flag voor de cutover.
+
+### `app/chat/` — gespreksloop
+
+- **v1:** geen eigen module — gesprek woont bij Mistral (`conversation_id`); fasen
+  (`phases.py`) mappen platform-SSE-events; `context.py` injecteert contextregels.
+- **v2:** wordt de kern: eigen turn-loop (system-prompt, turns, tools, max. iteraties),
+  conversation-store (volledige turns in SQLite, 30-dagen purge — ADR-0011), fasen
+  ontleend aan eigen events i.p.v. provider-events.
+- **v2-verdict: rebuild.**
+
+### `app/llm/` — LLM-aansluiting
+
+- **v1:** `mistral_client.py` — dunne laag over de Conversations API (streaming,
+  function-calls, handoff-semanticiek).
+- **v2:** neutrale event-interface `chat(system, turns, tools) -> Iterator[Event]`
+  (`TextDelta`/`ToolCall`/`Done`/`Error`) met per provider een adapter (`mistral/` eerste,
+  `anthropic/` ná de gate). Tool-loop in de app, niet in de adapter.
+- **v2-verdict: rebuild.**
+
+### `app/knowledge/` — kennis en retrieval
+
+- **v1:** geen app-module — retrieval woont in Mistral-libraries, gevoed door
+  `scripts/sync_libraries.py` uit `knowledge-documents/`.
+- **v2:** corpus blijft `knowledge-documents/` (pipeline ongewijzigd); retrieval wordt
+  app-zijds SQLite **FTS5**; embeddings alleen als de eval-set aantoont dat FTS tekortschiet
+  (ADR-0011).
+- **v2-verdict: rebuild** (nieuw).
+
+### `app/feedback/` — logging en tracking
+
+- **v1:** `store.py` (SQLite-feedback, alleen content bij duim-omlaag, retentie/purge),
+  `tracing.py` (content-vrije routing-traces).
+- **v2:** conversation-store met volledige turns (privacy: zelfde 30-dagen-afspraak,
+  notitie in de UI bijwerken) en performance-tracking per turn: duur van intake, LLM-calls
+  en tools, plus aantal calls/tokens en route (#162 besluit 7).
+- **v2-verdict: verbeteren.**
+
+### `app/static/` — GUI/PWA
+
+- **v1 = v2:** `index.html`, `viewport.js`, PWA (manifest, service worker, icons).
+- **v2-verdict: hergebruik** — alleen de fasen-teksten veranderen van inhoud, niet van
+  mechanisme (polling op `/chat/status`).
+
+## Vervalt of vervangt in v2
+
+- De light-model intake (`intake.py`) vervalt — de 0-call lookups blijven als pre-check.
+- De router-agent, handoffs en per-expert-prompts (`scripts/prompts/`) worden één
+  sturende system-prompt voor de enkele agent (prompt steering naar de juiste tools).
+- Websearch vervalt in fase 1 (ADR-0011); app-side zoektool + allowlist is een fase-2
+  ticket.
+- Platformprovisioning (`scripts/create_agents.py`, `sync_libraries.py`,
+  `scripts/architectures/`) wordt niet meer onderhouden en valt weg met de v1-opruiming.

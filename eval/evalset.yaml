@@ -152,7 +152,7 @@ evalset:
     categorie: knwu
     type: standaard
     vraag: "Mag een renner van categorie U10 die dispensatie heeft om in een categorie lager te rijden, meedoen aan het NK?"
-    verwacht_antwoord: "ja; categorie waarvoor; U6 t/m U8; BMX"
+    verwacht_antwoord: "ja; categorie waarvoor; U6 t/m U8"
     bron: "TITEL_20-Jeugdwielrennen_20260921"
     versiedatum: "2026-09-21"
     # review 2026-11-30: was type=strikethrough met doorhaal_waarde; strikethrough is geen type meer

@@ -1,5 +1,5 @@
 {
-  "model": "mistral-large-latest",
+  "model": "mistral-large-4",
   "completion_args": {
     "temperature": 0,
     "top_p": 1,

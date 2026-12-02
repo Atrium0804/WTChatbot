@@ -1,5 +1,5 @@
 {
-  "model": "mistral-large-latest",
+  "model": "mistral-large-4",
   "completion_args": {
     "temperature": 0,
     "top_p": 1,
@@ -55,7 +55,7 @@
       "name": "router-agent",
       "description": "Router-agent: bepaalt het vraagtype (KNWU/regio/club) en doet de handoff",
       "prompt_files": ["_shared.md", "router-agent.md"],
-      "model": "mistral-small-latest",
+      "model": "mistral-small-4",
       "handoffs": ["knwu-agent", "regio-agent", "club-agent", "verzet-agent"]
     }
   ]

@@ -1,3 +1,14 @@
+| Eval                           | high | low-limit |
+| ------------------------------ | ---- | --------- |
+| knwu-actuele-versie-titel20    | 1m49 | 2m01      |
+| knwu-categorie-jongen-2013     | 1m02 | 4m30      |
+| club-router-fiets-kopen        | 1m06 | fail      |
+| regio-hvh-kalender-2026        | 1m09 | 2m06      |
+| regio-techniekwedstrijden-2026 | 1m20 | 1m23      |
+| club-vertrouwenspersoon        |      |           |
+
+
+
 ## Mistral large high
 
 ### Overzicht

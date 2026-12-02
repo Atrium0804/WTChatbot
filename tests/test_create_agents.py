@@ -109,9 +109,11 @@ class ActivePointerTests(unittest.TestCase):
             self.assertIn("bestaat-niet", str(ctx.exception))
             self.assertIn("huidig", str(ctx.exception))
 
-    def test_productie_pointer_is_huidig_en_laadt(self) -> None:
+    def test_productie_pointer_is_eval_low_limit_en_laadt(self) -> None:
+        # 2026-12-02: productie-architectuur is eval-low-limit (mistral-large-4,
+        # reasoning low, limits); huidig.json blijft als variant bestaan.
         path = create_agents.default_config_path()
-        self.assertEqual(path, create_agents.ARCHITECTURES_DIR / "huidig.json")
+        self.assertEqual(path, create_agents.ARCHITECTURES_DIR / "eval-low-limit.json")
         config = create_agents.load_config(path)
         # prompts_folder is relatief t.o.v. de variant (scripts/architectures/)
         self.assertEqual(config["prompts_folder"], "../prompts")
@@ -523,7 +525,7 @@ class ProductieConfigTests(unittest.TestCase):
         )
         self.assertEqual(
             final_handoffs["router-agent"],
-            ["agent-knwu-agent", "agent-regio-agent", "agent-club-agent"],
+            ["agent-knwu-agent", "agent-regio-agent", "agent-club-agent", "agent-verzet-agent"],
         )
         verzet = creates["verzet-agent"]
         self.assertEqual([t["type"] for t in verzet["tools"]], ["function"])

@@ -17,7 +17,7 @@ Per-library scoping (ADR-0003) betekent: één agent per library. De MVP bestaat
 | club-agent | Club-library (incl. Website-teksten) | nee | Clubzaken WTC Woerden |
 | archief-agent | archief-library | nee | Alleen bij "wat is er veranderd?"-vragen |
 
-- Elke bezoeker start een nieuwe conversation (geen geheugen tussen sessies). De FastAPI-proxy zet contextregels onder het bericht van de gebruiker (`app/context.py`, issue #44): bij een nieuwe conversatie de datum van vandaag, en bij elk bericht met een geboortejaar de leeftijdscategorie (weg en veld) en de licentie, berekend uit `app/knwu_categories.json` (valt het geboortejaar buiten de jeugdindeling, dan staat er "valt buiten de jeugdindeling"). Sinds issue #61 vertaalt de proxy ook een oude aanduiding ("categorie 3", "cat. 3", "nieuwelingen") of een kalenderaanduiding ("MU12, VU13") naar de nieuwe leeftijdscategorie, met de vertaling uit hetzelfde bestand. Voor oude aanduidingen in bronnen staat de vertaaltabel alleen in de prompts van de regio- en club-agent (hun bronnen gebruiken die indeling); `_shared.md` bevat alleen de schrijfregel *categorie 3 (JO11/MO12)*. Sinds issue #52 injecteert de proxy ook het taalniveau per bericht (B1 standaard, B2 als de app "Uitgebreid" meestuurt); de versiecheck-cache (zie onder) is nog niet gebouwd. De proxy start elke Mistral-conversatie met `metadata.app_conversation_id`, zodat `scripts/trace_conversation.py` feedback kan koppelen aan de agent die antwoordde.
+- Elke bezoeker start een nieuwe conversation (geen geheugen tussen sessies). De FastAPI-proxy zet contextregels onder het bericht van de gebruiker (`app/context.py`, issue #44): bij een nieuwe conversatie de datum van vandaag, en bij elk bericht met een geboortejaar de leeftijdscategorie (weg en veld) en de licentie, berekend uit `app/knwu_categories.json` (valt het geboortejaar buiten de jeugdindeling, dan staat er "valt buiten de jeugdindeling"). Noemt het bericht een leeftijd in jaren zonder geboortejaar ("kind van 6"), dan meldt de proxy dat het geboortejaar onbekend is en dat de agent eerst daarnaar vraagt (issue #82). Sinds issue #61 vertaalt de proxy ook een oude aanduiding ("categorie 3", "cat. 3", "nieuwelingen") of een kalenderaanduiding ("MU12, VU13") naar de nieuwe leeftijdscategorie, met de vertaling uit hetzelfde bestand. Voor oude aanduidingen in bronnen staat de vertaaltabel alleen in de prompts van de regio- en club-agent (hun bronnen gebruiken die indeling); `_shared.md` bevat alleen de schrijfregel *categorie 3 (JO11/MO12)*. Sinds issue #52 injecteert de proxy ook het taalniveau per bericht (B1 standaard, B2 als de app "Uitgebreid" meestuurt); de versiecheck-cache (zie onder) is nog niet gebouwd. De proxy start elke Mistral-conversatie met `metadata.app_conversation_id`, zodat `scripts/trace_conversation.py` feedback kan koppelen aan de agent die antwoordde.
 - De proxy is dun: auth, rate limiting, logging, versiecheck-cache (SQLite `version_checks`) en de contextregels; de agents draaien server-side via de Conversations API.
 
 ## Routeringsregels
@@ -182,7 +182,9 @@ Midden) of club (WTC Woerden). Lees GEEN documenten en doe GEEN websearch.
   clubzaak van WTC Woerden. Verzin geen subtypes. Daarna handoff.
 - Na de handoff stelt de receiving agent zelf zijn verhelderingsvragen,
   één per bericht.
-- Vraag NOOIT naar geboortejaar, geslacht of leeftijdscategorie; dat doet de
-  receiving agent na de handoff.
+- Vraag zelf alleen naar het geboortejaar ("In welk jaar is hij/zij
+  geboren?"), en alleen als dat nodig is om de vraag te beantwoorden. Vraag
+  NOOIT naar leeftijd, geslacht, discipline of leeftijdscategorie; dat doet
+  de receiving agent na de handoff.
 Handoff-mogelijkheden: knwu-agent, regio-agent, club-agent.
 ```

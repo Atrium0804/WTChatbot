@@ -32,7 +32,7 @@ Zonder `MISTRAL_API_KEY`/`MISTRAL_AGENT_ID` draait de app in stub-mode: elk beri
 | Route | Wanneer | LLM-calls | Bepaald in |
 | --- | --- | --- | --- |
 | `bypass` | Herkende feitelijke lookup met complete invoer (geboortejaar, oude of nieuwe leeftijdscategorie), of een bestaande losse lookup zoals KNWU Licentie 17+: gecombineerd overzicht van categorie, oude indeling, verzet en licentie | 0 — Python antwoordt uit `app/knwu_categories.json`; 1 intake-call als de intake een herkende onvolledige vraag aanvult | `app/lookups.py` (`recognize_turn`, `complete_with_intake`, `render_answer`) |
-| `direct-<domein>` | Intake bepaalt het domein met `confidence ≥ INTAKE_CONFIDENCE_THRESHOLD` (default 0,8) én er is een expert-id geconfigureerd voor dat domein. `direct-verzet` volgt ook zonder intake bij een vraag om verzetadvies of een aangenomen verzetaanbod ([Verzetadvies](../reference/verzetadvies.md#routes)) | 1 intake-call + de expert-call; bij `direct-verzet` zonder intake alleen de expert-call | `app/intake.py` (`route_before_intake`, `decide_route`), `config.EXPERT_AGENT_IDS` |
+| `direct-<domein>` | Intake bepaalt het domein met `confidence ≥ INTAKE_CONFIDENCE_THRESHOLD` (default 0,8) én er is een expert-id geconfigureerd voor dat domein. `direct-verzet` volgt ook zonder intake bij een vraag om verzetadvies of een aangenomen verzetaanbod ([Verzetadvies](../reference/verzetadvies.md#routes)); `direct-regio` volgt zonder intake bij een vraag over een regionale competitie (MNC, Hans van den Hengel, HvH) zonder KNWU-onderwerp (reden `regio_competitie`) | 1 intake-call + de expert-call; bij `direct-verzet` of `regio_competitie` zonder intake alleen de expert-call | `app/intake.py` (`route_before_intake`, `decide_route`), `config.EXPERT_AGENT_IDS` |
 | `router` | Alles anders: vage vragen, lage confidence, geen expert-id, of een intake-fout (de fallback is altijd de router — veilig) | 1 intake-call + router-call (+ expert-call na handoff) | `app/intake.py`, `config.MISTRAL_AGENT_ID` |
 
 De route is zichtbaar in `GET /chat/status/{job_id}` als `route` (`bypass` \| `direct-knwu` \| `router`) en in de eval (zie onder).
@@ -77,7 +77,7 @@ De chatrenderer ondersteunt alleen koppen, **vet**, platte lijsten, links en é�
 
 ## Contextregels bij de LLM-routes
 
-Ook als een vraag naar een agent gaat, rekent de app zelf: `app/context.py` voegt deterministische contextregels toe onder het gebruikersbericht — het taalniveau (B1/B2), bij een nieuwe conversatie de datum, per geboortejaar de leeftijdscategorie (weg én veldritseizoen) en licentie, en vertalingen van oude/kalender-aanduidingen (#44, #61). De agents hoeven dus geen categorie uit te rekenen.
+Ook als een vraag naar een agent gaat, rekent de app zelf: `app/context.py` voegt deterministische contextregels toe onder het gebruikersbericht — het taalniveau (B1/B2), bij een nieuwe conversatie de datum, per geboortejaar de leeftijdscategorie (weg én veldritseizoen) en licentie, bij een leeftijd in jaren zonder geboortejaar ("kind van 6") een regel dat het geboortejaar onbekend is en de agent eerst daarnaar vraagt (#82), en vertalingen van oude/kalender-aanduidingen (#44, #61). De agents hoeven dus geen categorie uit te rekenen.
 
 ## Agents, tools en handoffs
 

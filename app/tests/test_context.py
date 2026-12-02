@@ -288,25 +288,27 @@ def test_birth_years_for_age():
     assert context.birth_years_for_age(12, NOVEMBER_2026) == [2014, 2013]
 
 
-def test_build_context_lines_age_in_years_adds_category():
+def test_build_context_lines_age_in_years_asks_birth_year():
     lines = context.build_context_lines(
         "mag een kind van 6 meedoen met nationale wedstrijden?", NOVEMBER_2026, RULES, False
     )
-    #除了 taalniveau-regel: categorie-regels voor beide mogelijke geboortejaren
-    category_lines = [l for l in lines if l.startswith("Geboortejaar")]
-    assert len(category_lines) == 2
-    assert any("Geboortejaar 2020" in l for l in category_lines)
-    assert any("Geboortejaar 2019" in l for l in category_lines)
-    # 2020 -> U7 in 2026, 2019 -> U8 in 2026
-    assert any("U7" in l for l in category_lines)
-    assert any("U8" in l for l in category_lines)
+    # geen categorieregels voor 2019 én 2020 (daarmee antwoordde het model voor
+    # beide jaren), maar één regel: geboortejaar onbekend, vraag het eerst
+    assert lines == [context.language_line("B1"), context.unknown_birth_year_line(6, NOVEMBER_2026)]
+    assert "2019 of 2020" in lines[1]
+    assert "In welk jaar is hij/zij geboren?" in lines[1]
 
 
 def test_build_context_lines_zes_jaar():
     lines = context.build_context_lines("mijn kind is zes jaar oud", NOVEMBER_2026, RULES, False)
-    category_lines = [l for l in lines if l.startswith("Geboortejaar")]
-    assert len(category_lines) == 2
-    assert any("Geboortejaar 2020" in l for l in category_lines)
+    assert lines == [context.language_line("B1"), context.unknown_birth_year_line(6, NOVEMBER_2026)]
+
+
+def test_build_context_lines_birth_year_wins_over_age():
+    lines = context.build_context_lines(
+        "mijn kind van 6 is geboren in 2020", NOVEMBER_2026, RULES, False
+    )
+    assert lines == [context.language_line("B1"), context.category_line(2020, NOVEMBER_2026, RULES)]
 
 
 def test_build_context_lines_no_age_no_extra_lines():

@@ -147,6 +147,45 @@ def test_classify_message_normaliseert_ongeldige_waarden():
     assert result["domein"] == "club"
     assert result["confidence"] == 1.0  # afgekapt
     assert result["geboortejaar"] is None  # string wordt niet als int geaccepteerd
+def early_route(message: str, experts: dict | None = None):
+    decision = lookups.recognize_turn(message, None, NOVEMBER_2026, RULES, is_first_turn=True)
+    return intake.route_before_intake(
+        message=message, decision=decision, offer=None, expert_agent_ids=experts or EXPERTS
+    )
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Wanneer loopt de In Memoriam Hans van den Hengel jeugdcompetitie 2026?",
+        "Wat is de stand in de Hans vd Hengel competitie?",
+        "Hoe laat starten de jeugdcategorieën bij de MNC veldrijden?",
+        "Is er volgende week een HvH-wedstrijd?",
+    ],
+)
+def test_regio_competition_routes_to_the_regio_agent_without_intake(message):
+    route, reason = early_route(message)
+    assert (route.kind, route.agent_id, route.domein, reason) == (
+        "direct", "ag_regio", "regio", "regio_competitie"
+    )
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        # KNWU-onderwerp gaat voor, ook als de vraag een regionale competitie noemt
+        "Heb ik een licentie nodig voor de MNC?",
+        "Telt de Hans van den Hengel competitie mee voor het NK?",
+        # geen regionale competitie
+        "Wanneer is de volgende ZMC-wedstrijd?",
+    ],
+)
+def test_no_regio_route_before_intake_without_competition_or_with_knwu_topic(message):
+    assert early_route(message) is None
+
+
+def test_regio_competition_without_regio_agent_falls_back_to_the_intake():
+    assert early_route("Wanneer loopt de MNC veldrijden?", {**EXPERTS, "regio": ""}) is None
 
 
 def test_verzet_is_an_intake_domain_that_routes_directly_to_the_verzet_agent():

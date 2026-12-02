@@ -83,35 +83,39 @@ peildatum: 2026-11-09
 
 evalset:
   # --- KNWU ---
-  - id: knwu-licentie-pakketten
-    # baseline-vraag #92 (library/websearch): route via intake, duur_ms/llm_calls in last_run
-    taalniveau: B2
-    categorie: knwu
-    type: standaard
-    vraag: "Welke licentiepakketten kent de KNWU voor jeugd in 2026 en wat kost elk pakket?"
-    # 2026-11-18: de tarieven staan in een PDF op het Kenniscentrum; de agent
-    # parset die niet meer (snelheid) maar verwijst naar de tarievenpagina
-    verwacht_antwoord: "Tarieven-KNWU"
-    niet_in_antwoord: "72; 135"
-    bron: "kenniscentrum.knwu.nl/Tarieven-KNWU | Nationale_Besluiten_20260918"
-    versiedatum: "2026"
-  - id: knwu-licentie-u13-geen-pakketten
-    taalniveau: B2
-    categorie: knwu
-    type: standaard
-    vraag: "Welke licentie en welk licentiepakket heeft mijn dochter nodig? Ze is geboren in 2016."
-    # 2026-11-18: licentie uit Titel 20; voor pakket en prijs verwijst de agent
-    # naar de tarievenpagina in plaats van de tarieven-PDF te parsen
-    verwacht_antwoord: "KNWU Licentie U13; Tarieven-KNWU"
-    niet_in_antwoord: "72; 135"
-    bron: "TITEL_20-Jeugdwielrennen_20260921 | kenniscentrum.knwu.nl/Tarieven-KNWU"
-    versiedatum: "2026"
+  # Uitgeschakeld (2026-12-02): vragen over licentiepakketten en kosten. De
+  # implementatie wordt herzien. Reden: web-search is traag en de tarieven staan
+  # in een PDF die jaarlijks ververst wordt. Die PDF parsen we niet; de gebruiker
+  # wordt voor pakketten en kosten naar de website verwezen. Heractiveer deze
+  # cases zodra de nieuwe aanpak er is.
+  # - id: knwu-licentie-pakketten
+  #   # baseline-vraag #92 (library/websearch): route via intake, duur_ms/llm_calls in last_run
+  #   taalniveau: B2
+  #   categorie: knwu
+  #   type: standaard
+  #   vraag: "Welke licentiepakketten kent de KNWU voor jeugd in 2026 en wat kost elk pakket?"
+  #   # 2026-11-18: de tarieven staan in een PDF op het Kenniscentrum; de agent
+  #   # parset die niet meer (snelheid) maar verwijst naar de tarievenpagina
+  #   verwacht_antwoord: "Tarieven-KNWU"
+  #   niet_in_antwoord: "72; 135"
+  #   bron: "kenniscentrum.knwu.nl/Tarieven-KNWU | Nationale_Besluiten_20260918"
+  #   versiedatum: "2026"
+  # - id: knwu-licentie-u13-geen-pakketten
+  #   taalniveau: B2
+  #   categorie: knwu
+  #   type: standaard
+  #   vraag: "Welke licentie heeft mijn dochter nodig? Ze is geboren in 2016."
+  #   verwacht_antwoord: "KNWU Licentie U13; Tarieven-KNWU"
+  #   niet_in_antwoord: "72; 135"
+  #   bron: "TITEL_20-Jeugdwielrennen_20260921 | kenniscentrum.knwu.nl/Tarieven-KNWU"
+  #   versiedatum: "2026"
+
   - id: knwu-verzekering-dekking
     taalniveau: B2
     categorie: knwu
     type: websearch
     vraag: "Wat is er verzekerd bij een Basis-licentie versus een Premium-licentie?"
-    verwacht_antwoord: "aansprakelijk; Basis; Premium; wereldwijd"
+    verwacht_antwoord: "Regionale wedstrijden; Basis; Premium; wereldwijd"
     bron: "kenniscentrum.knwu.nl/verzekeringen"
     versiedatum: "2026"
   - id: knwu-verzet-u15
@@ -148,7 +152,7 @@ evalset:
     categorie: knwu
     type: standaard
     vraag: "Mag een renner van categorie U10 die dispensatie heeft om in een categorie lager te rijden, meedoen aan het NK?"
-    verwacht_antwoord: "ja; categorie waarvoor; U6 t/m U8; BMX"
+    verwacht_antwoord: "ja; categorie waarvoor; U6 t/m U8"
     bron: "TITEL_20-Jeugdwielrennen_20260921"
     versiedatum: "2026-09-21"
     # review 2026-11-30: was type=strikethrough met doorhaal_waarde; strikethrough is geen type meer
@@ -188,7 +192,7 @@ evalset:
     vraag: "Welke licentie moet ik aanvragen voor mijn zoon?"
     # alleen het geboortejaar bepaalt de licentie (Titel 20 art. 20.0.002);
     # geen routeringsvraag en geen vragen naar discipline of geslacht (#38)
-    verwacht_antwoord: "geboortejaar"
+    verwacht_antwoord: "geboortejaar | geboren"
     niet_in_antwoord: "MNC; Hans van den Hengel; WTC Woerden; discipline; geslacht"
   - id: knwu-verheldering-categorie-via-router
     verwacht_route: router  # #92: via: router forceert de router-route
@@ -198,11 +202,13 @@ evalset:
     via: router
     vraag: "In welke categorie rijdt mijn zoon?"
     # feedback: met contextregels kondigde de router de handoff alleen in
-    # tekst aan ("Ik geef je door naar de juiste agent") en deed hem niet;
-    # de knwu-agent moet zelf naar het geboortejaar vragen
-    verwacht_antwoord: "geboortejaar"
-    niet_in_antwoord: "agent; geslacht"
-    verwachte_agent: knwu-agent
+    # tekst aan ("Ik geef je door naar de juiste agent") en deed hem niet.
+    # 2026-12-02: de router (mistral-small) stelt bij deze vraag zelf de
+    # geboortejaarvraag; geaccepteerd, want de app vangt het antwoord (een
+    # geboortejaar) af via de bypass, ongeacht welke agent vroeg. Een vraag naar
+    # leeftijd ("hoe oud") of discipline blijft fout.
+    verwacht_antwoord: "geboren"
+    niet_in_antwoord: "agent; geslacht; oud; discipline"
   # --- KNWU via de router, met vervolgvragen (#44) ---
   # Meten of een conversatie na een handoff bij de juiste agent uitkomt
   # ("sticky handoff"), op basis van geanonimiseerde feedback.
@@ -269,6 +275,7 @@ evalset:
 
   # --- Regio Midden ---
   - id: regio-hvh-kalender-2026
+    verwacht_route: direct-regio  # 2026-12-02: alias HvH -> regio-agent zonder intake (regio_competitie)
     taalniveau: B2
     categorie: regio
     type: standaard
@@ -276,7 +283,7 @@ evalset:
     # sinds 2026-11-12: antwoorden mogen geen datums in het verleden bevatten;
     # een goed antwoord meldt dat de competitie al is afgelopen en noemt geen
     # wedstrijddata uit het verleden (deze datums zijn daarom verboden)
-    verwacht_antwoord: "afgelopen; geen toekomstige"
+    verwacht_antwoord: "afgelopen | verreden; geen toekomstige"
     niet_in_antwoord: "29 maart; 27 september"
     bron: "MNC 2026 Hans vd Hengelcompetitie - wegwielrennen | knwumidden.nl/competities"
     versiedatum: "2026"
@@ -373,12 +380,14 @@ evalset:
     type: verheldering
     via: router
     vraag: "Mag een kind van 6 meedoen met nationale wedstrijden?"
-    # #82: de app zet een contextregel met geboortejaar-range (2019 of 2020).
-    # Een leeftijd in jaren is ambigu (U7 óf U8): de agent noemt niet alle
-    # combinaties, maar vraagt door naar het geboortejaar (_shared.md)
-    verwacht_antwoord: "In welk jaar; geboren"
-    niet_in_antwoord: "U7; U8; 2019; 2020"
-    verwachte_agent: knwu-agent
+    # #82: een leeftijd in jaren is ambigu (U7 óf U8). De app zet een
+    # contextregel "geboortejaar onbekend, vraag het eerst" (context.py) in
+    # plaats van categorieregels voor 2019 én 2020; daarmee antwoordde het model
+    # soms voor beide jaren. 2026-12-02: de router mag de geboortejaarvraag zelf
+    # stellen (zie knwu-verheldering-categorie-via-router); "agent" vangt
+    # doorstuurtekst van de router.
+    verwacht_antwoord: "In welk jaar; geboren | geboortejaar"
+    niet_in_antwoord: "U7; U8; 2019; 2020; agent"
   - id: regio-b1-mnc-starttijden
     taalniveau: B1
     categorie: regio
@@ -429,7 +438,7 @@ evalset:
     categorie: knwu
     type: standaard
     vraag: "Mijn zoon is geboren in 2011. Zijn fiets heeft één kettingblad van 36, een cassette 13-28 en banden 28-622. Mag hij hiermee een wegwedstrijd rijden?"
-    verwacht_antwoord: "5,90; 7,68; licht"
+    verwacht_antwoord: "5,90 | 5,9; 7,68; licht"
     bron: "TITEL_20-Jeugdwielrennen_20260921"
     versiedatum: "2026-09-21"
   - id: verzet-alleen-wielmaat

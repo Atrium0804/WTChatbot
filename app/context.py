@@ -9,6 +9,8 @@ deterministische contextregels toe onder het bericht van de gebruiker:
 - bij elk bericht met een geboortejaar: de leeftijdscategorie (weg en
   veld) en de licentie — ook als het geboortejaar buiten de jeugdindeling
   valt (dan: "valt buiten de jeugdindeling");
+- bij een leeftijd in jaren ("kind van 6") zonder geboortejaar: dat het
+  geboortejaar onbekend is en dat de agent eerst daarnaar vraagt (#82);
 - bij elk bericht met een ondubbelzinnig geslachtswoord ("zoon", "dochter",
   "jongen", "meisje"): het geslacht, zodat agents er niet opnieuw naar
   vragen ("mijn zoon" is al een jongen);
@@ -207,6 +209,23 @@ def language_line(level: str) -> str:
     return f"Voor deze gebruiker is vastgesteld taalniveau: {normalize_language_level(level)}"
 
 
+def unknown_birth_year_line(age: int, today: date) -> str:
+    """Leeftijd in jaren zonder geboortejaar: het geboortejaar is ambigu, dus vraag het (#82).
+
+    Vervangt de categorieregels voor beide mogelijke geboortejaren: met die
+    regels gaf het model soms een antwoord voor beide jaren in plaats van te
+    vragen.
+    """
+    later, earlier = birth_years_for_age(age, today)
+    return (
+        f"De gebruiker noemde een leeftijd ({age} jaar), geen geboortejaar. Het "
+        f"geboortejaar is daarmee onbekend ({earlier} of {later}), en dus ook de "
+        "leeftijdscategorie en de licentie. Stel eerst alleen de vraag \"In welk jaar "
+        "is hij/zij geboren?\". Geef nog geen antwoord en noem geen leeftijdscategorie, "
+        "licentie of mogelijk geboortejaar."
+    )
+
+
 def build_context_lines(
     message: str,
     today: date,
@@ -217,15 +236,13 @@ def build_context_lines(
     lines = [language_line(language_level)]
     if new_conversation:
         lines.append(date_line(today))
-    for birth_year in find_birth_years(message, today, rules):
+    birth_years = find_birth_years(message, today, rules)
+    for birth_year in birth_years:
         lines.append(category_line(birth_year, today, rules))
-    # Leeftijd in jaren ("kind van 6") -> mogelijke geboortejaren (#82)
-    seen_birth_years = set(find_birth_years(message, today, rules))
-    for age in message_recognition.find_ages_in_years(message):
-        for birth_year in birth_years_for_age(age, today):
-            if birth_year not in seen_birth_years:
-                seen_birth_years.add(birth_year)
-                lines.append(category_line(birth_year, today, rules))
+    # Leeftijd in jaren ("kind van 6") zonder geboortejaar -> vraag het geboortejaar (#82)
+    if not birth_years:
+        for age in message_recognition.find_ages_in_years(message):
+            lines.append(unknown_birth_year_line(age, today))
     gender = message_recognition.gender_in_message(message)
     if gender is not None:
         lines.append(gender_line(gender))

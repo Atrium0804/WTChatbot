@@ -60,6 +60,51 @@ class ExtractTextTests(unittest.TestCase):
         self.assertEqual(run_eval.extract_text(REAL_OUTPUTS[1:2]), "")
 
 
+class StreamingSendTests(unittest.TestCase):
+    """send_message streamt zoals de app en geeft de response in non-stream-vorm terug."""
+
+    LINES = [
+        'data: {"type": "conversation.response.started", "conversation_id": "c9"}',
+        'data: {"type": "message.output.delta", "id": "m1", "agent_id": "ag_router", "content": "Ik stuur "}',
+        'data: {"type": "message.output.delta", "id": "m1", "agent_id": "ag_router", "content": "door."}',
+        'data: {"type": "agent.handoff.done", "previous_agent_name": "router-agent", "next_agent_name": "knwu-agent"}',
+        'data: {"type": "message.output.delta", "id": "m2", "agent_id": "ag_knwu",'
+        ' "content": [{"type": "thinking", "thinking": []}, {"type": "text", "text": "6,70 meter"}]}',
+        'data: {"type": "function.call.delta", "tool_call_id": "t1", "name": "bereken_verzet", "arguments": "{\\"a\\""}',
+        'data: {"type": "function.call.delta", "tool_call_id": "t1", "arguments": ": 1}"}',
+        'data: {"type": "conversation.response.done"}',
+    ]
+
+    def send(self, lines: list[str]):
+        from unittest.mock import MagicMock
+
+        resp = MagicMock()
+        resp.__enter__.return_value = resp
+        resp.iter_lines.return_value = iter(lines)
+        with patch.object(run_eval.requests, "post", return_value=resp) as post:
+            response = run_eval.send_message("vraag", "key", 180, agent_id="ag_router")
+        return response, post
+
+    def test_stream_wordt_non_stream_response(self) -> None:
+        response, post = self.send(self.LINES)
+        self.assertTrue(post.call_args.kwargs["stream"])
+        self.assertTrue(post.call_args.kwargs["json"]["stream"])
+        # read-timeout per event, niet voor de hele run
+        self.assertEqual(post.call_args.kwargs["timeout"], (10, 180))
+        self.assertEqual(response["conversation_id"], "c9")
+        outputs = response["outputs"]
+        names = {"ag_router": "router-agent", "ag_knwu": "knwu-agent"}
+        self.assertEqual(run_eval.answering_agents(outputs, names), ["router-agent", "knwu-agent"])
+        self.assertEqual(run_eval.extract_text(outputs), "Ik stuur door.\n6,70 meter")
+        [call] = run_eval._function_calls_in(outputs)
+        self.assertEqual((call.tool_call_id, call.name, call.arguments), ("t1", "bereken_verzet", '{"a": 1}'))
+
+    def test_streamfout_telt_als_netwerkfout_voor_de_retry(self) -> None:
+        lines = ['data: {"type": "conversation.response.error", "message": "overbelast"}']
+        with self.assertRaisesRegex(run_eval.requests.RequestException, "overbelast"):
+            self.send(lines)
+
+
 class AskWithRetryTests(unittest.TestCase):
     def test_retries_once_on_timeout_then_succeeds(self) -> None:
         import requests
@@ -359,9 +404,6 @@ class CheckEntryRun3Tests(unittest.TestCase):
 RUN3_OORDEEL = {
     # false negatives van de oude matcher/evalset
     "club-zmc-wanneer": True,
-    # 2026-11-18: de agent verwijst voor tarieven naar de tarievenpagina; het
-    # run-3-antwoord noemde de bedragen uit de PDF en faalt nu dus
-    "knwu-licentie-pakketten": False,
     "knwu-verzekering-dekking": True,
     "knwu-inschrijfgeld-jeugd": True,
     "knwu-nk-dispensatie-u10": True,
@@ -669,7 +711,7 @@ class AgentKeuzeTests(unittest.TestCase):
         e = {x["id"]: x for x in evalset}["knwu-verheldering-licentie-via-router"]
         self.assertEqual(e["via"], "router")
         self.assertEqual(e["categorie"], "knwu")
-        self.assertEqual(e["verwacht_antwoord"], "geboortejaar")
+        self.assertEqual(e["verwacht_antwoord"], "geboortejaar | geboren")
         self.assertEqual(
             e["niet_in_antwoord"], "MNC; Hans van den Hengel; WTC Woerden; discipline; geslacht"
         )
@@ -848,6 +890,16 @@ class VerzetPlanTests(unittest.TestCase):
         self.assertEqual(plan["agent_id"], "ag_verzet")
         self.assertIsNone(plan["offer"])
 
+    def test_regionale_competitie_gaat_zonder_intake_naar_de_regio_agent(self) -> None:
+        entries = {e["id"]: e for e in run_eval.load_evalset(EVALSET)}
+        rules = run_eval.knwu_categories.load_rules()
+        with patch.dict(os.environ, {**self.ENV, "MISTRAL_AGENT_ID_REGIO": "ag_regio"}), patch.object(
+            run_eval.intake, "classify_message"
+        ) as classify:
+            plan = run_eval.plan_entry(entries["regio-hvh-kalender-2026"], "key", PEILDATUM, rules)
+        classify.assert_not_called()
+        self.assertEqual((plan["route"], plan["route_reden"], plan["agent_id"]), ("direct-regio", "regio_competitie", "ag_regio"))
+
 
 class VerzetEvalsetTests(unittest.TestCase):
     """#152: de getallen in de verzet-entries komen uit de rekenmodule (ADR-0010)."""
@@ -874,11 +926,13 @@ class VerzetEvalsetTests(unittest.TestCase):
         for entry_id, setup in self.SETUPS.items():
             with self.subTest(entry_id):
                 entry = entries[entry_id]
-                expected = {t for t in run_eval.tokens(entry["verwacht_antwoord"]) if "," in t}
-                self.assertTrue(expected)
-                self.assertLessEqual(
-                    {run_eval._canoniek(n) for n in expected}, {run_eval._canoniek(n) for n in self.numbers(self.advice(setup))}
-                )
+                berekend = {run_eval._canoniek(n) for n in self.numbers(self.advice(setup))}
+                items = [i for i in entry["verwacht_antwoord"].split(";") if "," in i]
+                self.assertTrue(items)
+                for item in items:
+                    # "5,90 | 5,9": alternatieven, één ervan moet uit de rekenmodule komen
+                    alternatieven = [{t for t in run_eval.tokens(alt) if "," in t} for alt in item.split("|")]
+                    self.assertTrue(any(alt and alt <= berekend for alt in alternatieven), item)
 
     def test_ruim_te_licht_is_te_licht_en_voldoet_niet(self) -> None:
         self.assertTrue(self.advice(self.SETUPS["verzet-te-licht"]).too_light)

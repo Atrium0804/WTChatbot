@@ -432,7 +432,7 @@ evalset:
     categorie: knwu
     type: standaard
     vraag: "Mijn zoon is geboren in 2011. Zijn fiets heeft één kettingblad van 36, een cassette 13-28 en banden 28-622. Mag hij hiermee een wegwedstrijd rijden?"
-    verwacht_antwoord: "5,90; 7,68; licht"
+    verwacht_antwoord: "5,90 | 5,9; 7,68; licht"
     bron: "TITEL_20-Jeugdwielrennen_20260921"
     versiedatum: "2026-09-21"
   - id: verzet-alleen-wielmaat

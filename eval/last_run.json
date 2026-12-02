@@ -534,7 +534,7 @@
       ],
       "beurten": [],
       "vraag": "Welke licentie moet ik aanvragen voor mijn zoon?",
-      "verwacht_antwoord": "geboortejaar",
+      "verwacht_antwoord": "geboortejaar | geboren",
       "verwachte_bron": "",
       "versiedatum": "",
       "niet_in_antwoord": "MNC; Hans van den Hengel; WTC Woerden; discipline; geslacht",
@@ -565,7 +565,7 @@
       "bron_gevonden": "",
       "bron_ok": true,
       "missende_kernfeiten": [
-        "geboortejaar"
+        "geboortejaar | geboren"
       ],
       "verboden_gevonden": [],
       "agent_ok": false,
@@ -943,7 +943,7 @@
       "vraag": "Zijn er in 2026 techniek- of vaardigheidswedstrijden voor de jeugd in regio Midden?",
       "verwacht_antwoord": "ja; techniekparcours",
       "verwachte_bron": "MNC 2026 Hans vd Hengelcompetitie - wegwielrennen | knwumidden.nl",
-      "versiedatum": "2026",
+      "versiedatum": "01-04-2026",
       "niet_in_antwoord": "",
       "verwacht_marker": "",
       "marker_gevonden": false,

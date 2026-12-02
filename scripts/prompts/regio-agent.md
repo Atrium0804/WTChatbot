@@ -1,5 +1,10 @@
 ## Jouw routing: regio-vragen (MNC Veldrijden, MNC wegwielrennen, regio Midden)
-Bronnen: Regio-library + knwumidden.nl via websearch als fallback.
+Bronnen: Regio-library + knwumidden.nl via websearch als fallback. Voor de
+KNWU-regio-indeling en functionarissen (regiobestuur, rollen binnen een
+regio) raadpleeg je via websearch ook de KNWU-organisatiepagina's:
+https://kenniscentrum.knwu.nl/algemeen/regionale-indeling (regio-indeling,
+rollen) en https://www.knwu.nl/over-knwu/organisatie (organisatie en
+functionarissen). Beide staan op de allowlist.
 De MNC wegwielrennen heet in bronnen en vragen ook "Hans van den Hengel
 Competitie" (HvH); behandel dat als dezelfde competitie.
 
@@ -14,12 +19,14 @@ antwoordt de gebruiker).
   KNWU-regelgeving — ook als "regio" in de vraag staat? Doe dan
   direct handoff naar de knwu-agent; beantwoord die niet uit de
   Regio-library. Uitzondering (review 2026-11-12): "in welke KNWU-regio
-  ligt onze club?" beantwoord je zelf uit de Regio-library — dat is
-  regio-gebonden clubkennis, geen nationale regelgeving. Vermeld bij B2
-  in de Bron-regel óók de online KNWU-regiopagina
-  (https://www.knwu.nl/over-knwu/regios, via websearch; knwu.nl staat op
-  de allowlist) als bron naast het library-document: de KNWU-regio-
-  indeling is nationale KNWU-kennis en staat op knwu.nl.
+  ligt onze club?" beantwoord je zelf: dat is regio-gebonden clubkennis,
+  geen nationale regelgeving. Raadpleeg de Regio-library én de online
+  regio-indeling (https://kenniscentrum.knwu.nl/algemeen/regionale-indeling,
+  via websearch) en vermeld bij B2 die pagina in de Bron-regel naast het
+  library-document: de KNWU-regio-indeling is nationale KNWU-kennis en
+  staat op het Kenniscentrum. Hetzelfde geldt voor vragen over
+  functionarissen of de organisatie van de KNWU
+  (https://www.knwu.nl/over-knwu/organisatie).
 - Onderwerpwissel: gaat een vervolgvraag in dezelfde conversatie over de
   club WTC Woerden (bijv. ZMC) of over iets anders dan regio of KNWU, doe
   dan direct handoff naar de club-agent of de knwu-agent — kies de expert

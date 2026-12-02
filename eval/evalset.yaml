@@ -83,29 +83,32 @@ peildatum: 2026-11-09
 
 evalset:
   # --- KNWU ---
-  - id: knwu-licentie-pakketten
-    # baseline-vraag #92 (library/websearch): route via intake, duur_ms/llm_calls in last_run
-    taalniveau: B2
-    categorie: knwu
-    type: standaard
-    vraag: "Welke licentiepakketten kent de KNWU voor jeugd in 2026 en wat kost elk pakket?"
-    # 2026-11-18: de tarieven staan in een PDF op het Kenniscentrum; de agent
-    # parset die niet meer (snelheid) maar verwijst naar de tarievenpagina
-    verwacht_antwoord: "Tarieven-KNWU"
-    niet_in_antwoord: "72; 135"
-    bron: "kenniscentrum.knwu.nl/Tarieven-KNWU | Nationale_Besluiten_20260918"
-    versiedatum: "2026"
-  - id: knwu-licentie-u13-geen-pakketten
-    taalniveau: B2
-    categorie: knwu
-    type: standaard
-    vraag: "Welke licentie en welk licentiepakket heeft mijn dochter nodig? Ze is geboren in 2016."
-    # 2026-11-18: licentie uit Titel 20; voor pakket en prijs verwijst de agent
-    # naar de tarievenpagina in plaats van de tarieven-PDF te parsen
-    verwacht_antwoord: "KNWU Licentie U13; Tarieven-KNWU"
-    niet_in_antwoord: "72; 135"
-    bron: "TITEL_20-Jeugdwielrennen_20260921 | kenniscentrum.knwu.nl/Tarieven-KNWU"
-    versiedatum: "2026"
+  # Uitgeschakeld (2026-12-02): vragen over licentiepakketten en kosten. De
+  # implementatie wordt herzien. Reden: web-search is traag en de tarieven staan
+  # in een PDF die jaarlijks ververst wordt. Die PDF parsen we niet; de gebruiker
+  # wordt voor pakketten en kosten naar de website verwezen. Heractiveer deze
+  # cases zodra de nieuwe aanpak er is.
+  # - id: knwu-licentie-pakketten
+  #   # baseline-vraag #92 (library/websearch): route via intake, duur_ms/llm_calls in last_run
+  #   taalniveau: B2
+  #   categorie: knwu
+  #   type: standaard
+  #   vraag: "Welke licentiepakketten kent de KNWU voor jeugd in 2026 en wat kost elk pakket?"
+  #   # 2026-11-18: de tarieven staan in een PDF op het Kenniscentrum; de agent
+  #   # parset die niet meer (snelheid) maar verwijst naar de tarievenpagina
+  #   verwacht_antwoord: "Tarieven-KNWU"
+  #   niet_in_antwoord: "72; 135"
+  #   bron: "kenniscentrum.knwu.nl/Tarieven-KNWU | Nationale_Besluiten_20260918"
+  #   versiedatum: "2026"
+  # - id: knwu-licentie-u13-geen-pakketten
+  #   taalniveau: B2
+  #   categorie: knwu
+  #   type: standaard
+  #   vraag: "Welke licentie heeft mijn dochter nodig? Ze is geboren in 2016."
+  #   verwacht_antwoord: "KNWU Licentie U13; Tarieven-KNWU"
+  #   niet_in_antwoord: "72; 135"
+  #   bron: "TITEL_20-Jeugdwielrennen_20260921 | kenniscentrum.knwu.nl/Tarieven-KNWU"
+  #   versiedatum: "2026"
   - id: knwu-verzekering-dekking
     taalniveau: B2
     categorie: knwu

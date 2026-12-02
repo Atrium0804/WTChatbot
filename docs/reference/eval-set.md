@@ -90,6 +90,8 @@ De runner spiegelt de route-beslissing van de app per vraag (`plan_entry` in `ru
 
 `eval/run_eval.py` draait **offline** tegen dezelfde agents via de Mistral Conversations API (per vraag een nieuwe conversation, zelfde prompt en contextregels als productie) — niet tegen de draaiende bot. Een live smoke-test tegen de gedeployde bot is post-MVP.
 
+De runner streamt (`stream: true`), net als de app. De timeout (180 s, bij `type: websearch` 300 s) geldt daarom tussen twee stream-events, niet voor de hele run: een lange run met websearch en handoffs faalt alleen als de stream stilvalt. Een fout die Mistral midden in de stream meldt (`conversation.response.error`) telt als netwerkfout en start de conversation opnieuw, binnen het aantal pogingen.
+
 ```bash
 python eval/run_eval.py
 ```

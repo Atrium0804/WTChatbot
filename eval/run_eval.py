@@ -302,6 +302,48 @@ def answering_agents(outputs: list[dict], agent_names: dict[str, str]) -> list[s
     return agents
 
 
+class StreamError(requests.RequestException):
+    """Mistral meldde midden in de stream een fout (conversation.response.error)."""
+
+
+def outputs_from_events(events) -> list[dict]:
+    """Bouw de non-stream `outputs` op uit SSE-events: één message.output per
+    bericht-id (met agent_id en de tekst-chunks), agent.handoff en function.call
+    in volgorde van binnenkomst — zodat de rest van de runner niet verandert."""
+    outputs: list[dict] = []
+    messages: dict[str, dict] = {}
+    calls: dict[str, dict] = {}
+    for event, data in events:
+        if event == "message.output.delta":
+            message_id = str(data.get("id", ""))
+            entry = messages.get(message_id)
+            if entry is None:
+                entry = {"type": "message.output", "agent_id": data.get("agent_id"), "content": ""}
+                messages[message_id] = entry
+                outputs.append(entry)
+            content = data.get("content", "")
+            if isinstance(content, str):
+                entry["content"] += content
+            elif isinstance(content, list):
+                entry["content"] += "".join(
+                    c.get("text", "") for c in content if isinstance(c, dict) and c.get("type") == "text"
+                )
+        elif event == "agent.handoff.done":
+            outputs.append({"type": "agent.handoff", **data})
+        elif event == "function.call.delta":
+            tool_call_id = str(data.get("tool_call_id", ""))
+            call = calls.get(tool_call_id)
+            if call is None:
+                call = {"type": "function.call", "tool_call_id": tool_call_id, "name": "", "arguments": ""}
+                calls[tool_call_id] = call
+                outputs.append(call)
+            call["name"] = call["name"] or str(data.get("name") or "")
+            call["arguments"] += str(data.get("arguments") or "")
+        elif event == "conversation.response.error":
+            raise StreamError(f"Mistral stream error: {data.get('message', 'onbekende fout')}")
+    return outputs
+
+
 def send_message(
     message: str,
     api_key: str,
@@ -309,21 +351,37 @@ def send_message(
     agent_id: str | None = None,
     conversation_id: str | None = None,
 ) -> dict:
-    """Start een conversation (agent_id) of zet er één voort (conversation_id);
-    geef de ruwe response (conversation_id + outputs)."""
+    """Start een conversation (agent_id) of zet er één voort (conversation_id) met
+    streaming, zoals de app; geef de response in non-stream-vorm (conversation_id + outputs).
+
+    `timeout` is de read-timeout tussen twee stream-events, niet voor de hele run
+    (zelfde (connect, read)-tuple als app/mistral_client.stream_answer): een lange
+    run met websearch en handoffs faalt alleen als de stream stilvalt.
+    """
     url = f"{API_URL}/{conversation_id}" if conversation_id else API_URL
     body = {"inputs": message} if conversation_id else {"agent_id": agent_id, "inputs": message}
-    resp = requests.post(
+    with requests.post(
         url,
         headers={
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
         },
-        json=body,
-        timeout=timeout,
-    )
-    resp.raise_for_status()
-    return resp.json()
+        json={**body, "stream": True},
+        timeout=(10, timeout),
+        stream=True,
+    ) as resp:
+        resp.raise_for_status()
+        new_id = conversation_id or ""
+
+        def events():
+            nonlocal new_id
+            for event, data in mistral_client.iter_events(resp):
+                if event == "conversation.response.started":
+                    new_id = data.get("conversation_id") or new_id
+                yield event, data
+
+        outputs = outputs_from_events(events())
+    return {"conversation_id": new_id, "outputs": outputs}
 
 
 TIMEOUT_EN_POGINGEN = {"websearch": (300, 3)}
@@ -340,8 +398,8 @@ def ask_with_retry(
 ) -> tuple[dict, str]:
     """Stuur het bericht met retry bij netwerkfouten; geef (response, error).
 
-    Websearch-vragen draaien langer (meerdere tool-calls), dus ruimere timeout
-    en een extra poging.
+    Websearch-vragen draaien langer (meerdere tool-calls), dus ruimere
+    read-timeout tussen stream-events en een extra poging.
     """
     timeout, default_attempts = TIMEOUT_EN_POGINGEN.get(vraagtype, STANDAARD_TIMEOUT_EN_POGINGEN)
     error = ""

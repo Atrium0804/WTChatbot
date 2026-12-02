@@ -60,6 +60,51 @@ class ExtractTextTests(unittest.TestCase):
         self.assertEqual(run_eval.extract_text(REAL_OUTPUTS[1:2]), "")
 
 
+class StreamingSendTests(unittest.TestCase):
+    """send_message streamt zoals de app en geeft de response in non-stream-vorm terug."""
+
+    LINES = [
+        'data: {"type": "conversation.response.started", "conversation_id": "c9"}',
+        'data: {"type": "message.output.delta", "id": "m1", "agent_id": "ag_router", "content": "Ik stuur "}',
+        'data: {"type": "message.output.delta", "id": "m1", "agent_id": "ag_router", "content": "door."}',
+        'data: {"type": "agent.handoff.done", "previous_agent_name": "router-agent", "next_agent_name": "knwu-agent"}',
+        'data: {"type": "message.output.delta", "id": "m2", "agent_id": "ag_knwu",'
+        ' "content": [{"type": "thinking", "thinking": []}, {"type": "text", "text": "6,70 meter"}]}',
+        'data: {"type": "function.call.delta", "tool_call_id": "t1", "name": "bereken_verzet", "arguments": "{\\"a\\""}',
+        'data: {"type": "function.call.delta", "tool_call_id": "t1", "arguments": ": 1}"}',
+        'data: {"type": "conversation.response.done"}',
+    ]
+
+    def send(self, lines: list[str]):
+        from unittest.mock import MagicMock
+
+        resp = MagicMock()
+        resp.__enter__.return_value = resp
+        resp.iter_lines.return_value = iter(lines)
+        with patch.object(run_eval.requests, "post", return_value=resp) as post:
+            response = run_eval.send_message("vraag", "key", 180, agent_id="ag_router")
+        return response, post
+
+    def test_stream_wordt_non_stream_response(self) -> None:
+        response, post = self.send(self.LINES)
+        self.assertTrue(post.call_args.kwargs["stream"])
+        self.assertTrue(post.call_args.kwargs["json"]["stream"])
+        # read-timeout per event, niet voor de hele run
+        self.assertEqual(post.call_args.kwargs["timeout"], (10, 180))
+        self.assertEqual(response["conversation_id"], "c9")
+        outputs = response["outputs"]
+        names = {"ag_router": "router-agent", "ag_knwu": "knwu-agent"}
+        self.assertEqual(run_eval.answering_agents(outputs, names), ["router-agent", "knwu-agent"])
+        self.assertEqual(run_eval.extract_text(outputs), "Ik stuur door.\n6,70 meter")
+        [call] = run_eval._function_calls_in(outputs)
+        self.assertEqual((call.tool_call_id, call.name, call.arguments), ("t1", "bereken_verzet", '{"a": 1}'))
+
+    def test_streamfout_telt_als_netwerkfout_voor_de_retry(self) -> None:
+        lines = ['data: {"type": "conversation.response.error", "message": "overbelast"}']
+        with self.assertRaisesRegex(run_eval.requests.RequestException, "overbelast"):
+            self.send(lines)
+
+
 class AskWithRetryTests(unittest.TestCase):
     def test_retries_once_on_timeout_then_succeeds(self) -> None:
         import requests

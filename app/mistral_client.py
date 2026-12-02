@@ -129,6 +129,30 @@ def answer_question(
     return new_id, extract_text(outputs)
 
 
+def iter_events(resp: requests.Response):
+    """Yield (event_type, data) per SSE-event van een streaming Conversations-response.
+
+    SSE-data bevat `type` plus eventvelden op top-level; de oudere
+    `event`/`data`-envelop wordt ook geaccepteerd. Ongeldige regels worden overgeslagen.
+    """
+    for raw in resp.iter_lines(decode_unicode=True):
+        line = raw.decode("utf-8") if isinstance(raw, bytes) else raw
+        if not line or not line.startswith("data:"):
+            continue
+        try:
+            payload = json.loads(line[len("data:"):].strip())
+        except json.JSONDecodeError:
+            continue
+        if "type" in payload:
+            event = str(payload["type"])
+            data = {key: value for key, value in payload.items() if key != "type"}
+        else:
+            event = str(payload.get("event") or "")
+            data = payload.get("data") or {}
+        if isinstance(data, dict):
+            yield event, data
+
+
 def stream_answer(
     *,
     api_key: str,
@@ -186,22 +210,7 @@ def stream_answer(
     kept: list[dict] = []  # fallback: outputs + handoffs in non-stream-vorm
     calls: dict[str, dict] = {}  # tool_call_id -> naam + argument-deltas
     try:
-        for raw in resp.iter_lines(decode_unicode=True):
-            line = raw.decode("utf-8") if isinstance(raw, bytes) else raw
-            if not line or not line.startswith("data:"):
-                continue
-            try:
-                payload = json.loads(line[len("data:"):].strip())
-            except json.JSONDecodeError:
-                continue
-            if "type" in payload:
-                event = str(payload["type"])
-                data = {key: value for key, value in payload.items() if key != "type"}
-            else:
-                event = str(payload.get("event") or "")
-                data = payload.get("data") or {}
-            if not isinstance(data, dict):
-                continue
+        for event, data in iter_events(resp):
             if on_event is not None:
                 try:
                     on_event(event, data)

@@ -27,6 +27,21 @@ _CALENDAR_PATTERN = re.compile(
 )
 _GENDER_BOYS_PATTERN = re.compile(r"\b(jongen(?:s)?|zoon)\b", re.IGNORECASE)
 _GENDER_GIRLS_PATTERN = re.compile(r"\b(meisje(?:s)?|dochter)\b", re.IGNORECASE)
+# De regionale competities (MNC Veldrijden, MNC wegwielrennen alias "Hans van den Hengel
+# Competitie"/HvH): de intake herkende de alias niet en koos knwu.
+_REGIO_COMPETITIE = re.compile(r"\bmnc\b|\bhans\s+v(?:an\s+den|d\.?)\s+hengel|\bhvh\b", re.IGNORECASE)
+# KNWU-onderwerpen gaan naar de knwu-agent, ook als de vraag een regio noemt (router-prompt).
+_KNWU_ONDERWERP = re.compile(
+    r"licentie|\bnk\b|kampioenschap|verzeker|verzet|versnelling|tandwiel|leeftijdscategorie"
+    r"|titel\s*20|nationale\s+besluiten|dispensatie",
+    re.IGNORECASE,
+)
+
+
+def names_regio_competition(message: str) -> bool:
+    """Het bericht gaat over een regionale competitie (MNC, Hans van den Hengel, HvH)
+    en niet over een KNWU-onderwerp; zulke vragen horen bij de regio-agent."""
+    return bool(_REGIO_COMPETITIE.search(message)) and not _KNWU_ONDERWERP.search(message)
 
 
 def gender_in_message(message: str) -> Literal["jongens", "meisjes"] | None:

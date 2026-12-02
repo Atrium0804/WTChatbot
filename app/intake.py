@@ -33,6 +33,7 @@ from typing import Literal, TypeAlias
 import requests
 
 import lookups
+import message_recognition
 import mistral_client
 
 logger = logging.getLogger(__name__)
@@ -151,17 +152,26 @@ def route_before_intake(
     offer: lookups.VerzetOffer | None,
     expert_agent_ids: dict[str, str],
 ) -> tuple[AgentRoute, str] | None:
-    """Route direct-verzet zonder intake-call (#150), met de trace-reden; anders None.
+    """Route direct naar een expert zonder intake-call, met de trace-reden; anders None.
 
     Een aangenomen verzetaanbod of een vraag om verzetadvies (fietsgegevens, of een
     vraag om het verzet te controleren, aan te passen of te adviseren) gaat altijd naar
-    de verzet-agent. Ontbreekt die, dan is dat een configuratiefout: hard falen, niet
-    stil naar een andere agent.
+    de verzet-agent (#150). Ontbreekt die, dan is dat een configuratiefout: hard falen,
+    niet stil naar een andere agent.
+
+    Een vraag over een regionale competitie (MNC, Hans van den Hengel, HvH) zonder
+    KNWU-onderwerp gaat naar de regio-agent; de intake koos bij de alias knwu. Zonder
+    geconfigureerde regio-agent beslist de intake.
     """
     if offer is not None:
         reason = "verzet_offer_accepted"
     elif lookups.asks_verzetadvies(message):
         reason = "verzetadvies_vraag"
+    elif message_recognition.names_regio_competition(message):
+        agent_id = expert_agent_ids.get("regio")
+        if not agent_id:
+            return None
+        return AgentRoute("direct", decision, agent_id=agent_id, domein="regio"), "regio_competitie"
     else:
         return None
     agent_id = expert_agent_ids.get("verzet")

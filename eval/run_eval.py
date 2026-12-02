@@ -209,7 +209,7 @@ def plan_entry(entry: dict, api_key: str, today: date, rules: dict) -> dict:
     if early is not None:
         route, reden = early
         return {
-            "route": "direct-verzet",
+            "route": f"direct-{route.domein}",
             "route_reden": reden,
             "agent_id": route.agent_id,
             "lookup": None,

@@ -845,6 +845,16 @@ class VerzetPlanTests(unittest.TestCase):
         self.assertEqual(plan["agent_id"], "ag_verzet")
         self.assertIsNone(plan["offer"])
 
+    def test_regionale_competitie_gaat_zonder_intake_naar_de_regio_agent(self) -> None:
+        entries = {e["id"]: e for e in run_eval.load_evalset(EVALSET)}
+        rules = run_eval.knwu_categories.load_rules()
+        with patch.dict(os.environ, {**self.ENV, "MISTRAL_AGENT_ID_REGIO": "ag_regio"}), patch.object(
+            run_eval.intake, "classify_message"
+        ) as classify:
+            plan = run_eval.plan_entry(entries["regio-hvh-kalender-2026"], "key", PEILDATUM, rules)
+        classify.assert_not_called()
+        self.assertEqual((plan["route"], plan["route_reden"], plan["agent_id"]), ("direct-regio", "regio_competitie", "ag_regio"))
+
 
 class VerzetEvalsetTests(unittest.TestCase):
     """#152: de getallen in de verzet-entries komen uit de rekenmodule (ADR-0010)."""

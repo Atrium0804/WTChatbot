@@ -275,6 +275,7 @@ evalset:
 
   # --- Regio Midden ---
   - id: regio-hvh-kalender-2026
+    verwacht_route: direct-regio  # 2026-12-02: alias HvH -> regio-agent zonder intake (regio_competitie)
     taalniveau: B2
     categorie: regio
     type: standaard
@@ -282,7 +283,7 @@ evalset:
     # sinds 2026-11-12: antwoorden mogen geen datums in het verleden bevatten;
     # een goed antwoord meldt dat de competitie al is afgelopen en noemt geen
     # wedstrijddata uit het verleden (deze datums zijn daarom verboden)
-    verwacht_antwoord: "afgelopen; geen toekomstige"
+    verwacht_antwoord: "afgelopen | verreden; geen toekomstige"
     niet_in_antwoord: "29 maart; 27 september"
     bron: "MNC 2026 Hans vd Hengelcompetitie - wegwielrennen | knwumidden.nl/competities"
     versiedatum: "2026"

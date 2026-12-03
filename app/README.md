@@ -6,10 +6,13 @@ op `chat.famstieltjes.nl` (zie ADR-0007); einddoel is de VPS achter Caddy
 
 ```
 app/
-├── main.py               FastAPI: /chat, /feedback, /healthz + security headers + rate limit
-├── config.py             env-config (.env staat ALLEEN op de server, nooit in git)
-├── mistral_client.py     dunne laag over de Mistral Conversations API (mockbaar in tests)
-├── store.py              SQLite-feedback: content ALLEEN bij duim-omlaag, retentie 30 dagen + purge
+├── domain/               deterministische kern (geen LLM-call): lookups, verzet_advies,
+│   │                     knwu_categories (+ knwu_categories.json), message_recognition
+├── web/                  FastAPI-proxy: main.py (/chat, /feedback, /healthz + security
+│   │                     headers + rate limit), config.py, intake.py, mistral_client.py,
+│   │                     phases.py, context.py, function_calls.py, prompts/
+├── feedback/             store.py (SQLite-feedback: content ALLEEN bij duim-omlaag,
+│                         retentie 30 dagen + purge), tracing.py
 ├── static/index.html     responsive mobile-first chat-UI (privacy-notitie + feedbackknoppen)
 ├── static/viewport.js    zichtbare viewport volgen bij toetsenbord en heropenen
 ├── static/manifest.webmanifest  PWA-manifest (issue #35)
@@ -28,7 +31,7 @@ app/
 ```bash
 cd app
 pip install -r requirements-dev.txt
-uvicorn main:app --reload --port 8000
+uvicorn web.main:app --reload --port 8000
 # open http://localhost:8000/
 ```
 

@@ -25,8 +25,8 @@ import re
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
-import knwu_categories
-import message_recognition
+from domain import knwu_categories
+from domain import message_recognition
 
 TIMEZONE = ZoneInfo("Europe/Amsterdam")
 CONTEXT_HEADER = "Contextregels van de app (geen tekst van de gebruiker):"

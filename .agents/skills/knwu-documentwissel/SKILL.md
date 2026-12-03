@@ -31,7 +31,7 @@ Zijn artikelnummers verschoven, zoek dan op de kop ("Categorie-indeling", "Categ
 
 ## 3. Categorie-lookup bijwerken
 
-Werk `app/knwu_categories.json` bij: `bron` (het Titel 20-hoofdstukbestand met art. 20.0.002 en 20.0.004, nu `... - ALGEMENE BEPALINGEN.md`), `versie`, `leeftijdscategorieen`, `licenties` en `verzetten.per_geslacht` (`jongens` en `meisjes`). Houd de verzetdata uitsluitend per geslacht bij; behoud bron, versie, artikel en eventuele specifiek goedgekeurde correctiemetadata. Werk callers van `max_gear` bij met een expliciet geslacht. Een lookup zonder geslachtsfilter toont de waarden van beide geslachten met labels.
+Werk `app/domain/knwu_categories.json` bij: `bron` (het Titel 20-hoofdstukbestand met art. 20.0.002 en 20.0.004, nu `... - ALGEMENE BEPALINGEN.md`), `versie`, `leeftijdscategorieen`, `licenties` en `verzetten.per_geslacht` (`jongens` en `meisjes`). Houd de verzetdata uitsluitend per geslacht bij; behoud bron, versie, artikel en eventuele specifiek goedgekeurde correctiemetadata. Werk callers van `max_gear` bij met een expliciet geslacht. Een lookup zonder geslachtsfilter toont de waarden van beide geslachten met labels.
 
 `verzetten.correcties` bevat alleen correcties die een mens expliciet heeft goedgekeurd (nu: meisjes U9 veld = vrij, #102). De driftcontrole faalt bewust als de nieuwe versie die dubbele bronrij niet meer heeft, of een andere dubbele rij toevoegt. Leg zo'n verschil voor aan de gebruiker; pas `correcties` en de verwachtingen in `test_max_gear_matches` pas aan na diens besluit. Zie [reference: categorieoverzicht](../../../docs/reference/categorieoverzicht.md#broncorrectie).
 
@@ -57,6 +57,6 @@ Lees de licentiepagina's op kenniscentrum.knwu.nl (`/knwu-licenties/jeugd-u13`, 
 
 1. `python -m pytest -q`
 2. Prompts gewijzigd? `python scripts/create_agents.py`, controleer, dan `--apply` ([maak-of-update-productie-agents.md](../../../docs/how-to/maak-of-update-productie-agents.md)).
-3. Sync-libraries stappen 5–7: `app/knwu_categories.json` is al gedaan, dan de sync en de eval-set.
+3. Sync-libraries stappen 5–7: `app/domain/knwu_categories.json` is al gedaan, dan de sync en de eval-set.
 
 **Klaar als:** de eval-gate gehaald is (`eval/last_run.json`, `gate_gehaald: true`) en de wijzigingen in één PR staan, met de lijst uit stap 2 en de bronconflicten uit stap 5 in de beschrijving.

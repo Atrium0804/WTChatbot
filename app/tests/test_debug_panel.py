@@ -9,7 +9,7 @@ from playwright.sync_api import Page, Route, expect
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import tracing  # noqa: E402
+from feedback import tracing  # noqa: E402
 
 pytestmark = pytest.mark.browser
 

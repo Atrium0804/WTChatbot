@@ -30,7 +30,7 @@ from dotenv import load_dotenv
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "app"))
 
-import context  # noqa: E402  (app-module, pas na sys.path)
+from web import context  # noqa: E402  (app-module, pas na sys.path)
 
 API_BASE = "https://api.mistral.ai/v1"
 TIMEOUT = 30

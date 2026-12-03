@@ -9,8 +9,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import knwu_categories  # noqa: E402
-import lookups  # noqa: E402
+from domain import knwu_categories  # noqa: E402
+from domain import lookups  # noqa: E402
 
 RULES = knwu_categories.load_rules()
 NOVEMBER_2026 = date(2026, 11, 9)

@@ -10,7 +10,7 @@ import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import mistral_client  # noqa: E402
+from web import mistral_client  # noqa: E402
 
 
 def sse(event: str, data: dict, *, flat: bool = False) -> str:

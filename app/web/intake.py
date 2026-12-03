@@ -32,9 +32,9 @@ from typing import Literal, TypeAlias
 
 import requests
 
-import lookups
-import message_recognition
-import mistral_client
+from domain import lookups
+from domain import message_recognition
+from web import mistral_client
 
 logger = logging.getLogger(__name__)
 

@@ -11,8 +11,8 @@ import math
 from dataclasses import dataclass, replace
 from typing import Literal
 
-import knwu_categories
-from knwu_categories import Gender, SourceFact
+from domain import knwu_categories
+from domain.knwu_categories import Gender, SourceFact
 
 RIM_DIAMETERS_MM = (406, 507, 520, 540, 559, 584, 622)
 SMALLEST_SPROCKET_RANGE = (9, 16)

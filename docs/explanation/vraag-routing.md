@@ -28,9 +28,9 @@ Zonder `MISTRAL_API_KEY`/`MISTRAL_AGENT_ID` draait de app in stub-mode: elk beri
 
 | Route | Wanneer | LLM-calls | Bepaald in |
 | --- | --- | --- | --- |
-| `bypass` | Herkende feitelijke lookup met complete invoer (geboortejaar, oude of nieuwe leeftijdscategorie), of een bestaande losse lookup zoals KNWU Licentie 17+: gecombineerd overzicht van categorie, oude indeling, verzet en licentie | 0 — Python antwoordt uit `app/knwu_categories.json`; 1 intake-call als de intake een herkende onvolledige vraag aanvult | `app/lookups.py` (`recognize_turn`, `complete_with_intake`, `render_answer`) |
-| `direct-<domein>` | Intake bepaalt het domein met `confidence ≥ INTAKE_CONFIDENCE_THRESHOLD` (default 0,8) én er is een expert-id geconfigureerd voor dat domein. `direct-verzet` volgt ook zonder intake bij een vraag om verzetadvies of een aangenomen verzetaanbod ([Verzetadvies](../reference/verzetadvies.md#routes)); `direct-regio` volgt zonder intake bij een vraag over een regionale competitie (MNC, Hans van den Hengel, HvH) zonder KNWU-onderwerp (reden `regio_competitie`) | 1 intake-call + de expert-call; bij `direct-verzet` of `regio_competitie` zonder intake alleen de expert-call | `app/intake.py` (`route_before_intake`, `decide_route`), `config.EXPERT_AGENT_IDS` |
-| `router` | Alles anders: vage vragen, lage confidence, geen expert-id, of een intake-fout (de fallback is altijd de router — veilig) | 1 intake-call + router-call (+ expert-call na handoff) | `app/intake.py`, `config.MISTRAL_AGENT_ID` |
+| `bypass` | Herkende feitelijke lookup met complete invoer (geboortejaar, oude of nieuwe leeftijdscategorie), of een bestaande losse lookup zoals KNWU Licentie 17+: gecombineerd overzicht van categorie, oude indeling, verzet en licentie | 0 — Python antwoordt uit `app/domain/knwu_categories.json`; 1 intake-call als de intake een herkende onvolledige vraag aanvult | `app/domain/lookups.py` (`recognize_turn`, `complete_with_intake`, `render_answer`) |
+| `direct-<domein>` | Intake bepaalt het domein met `confidence ≥ INTAKE_CONFIDENCE_THRESHOLD` (default 0,8) én er is een expert-id geconfigureerd voor dat domein. `direct-verzet` volgt ook zonder intake bij een vraag om verzetadvies of een aangenomen verzetaanbod ([Verzetadvies](../reference/verzetadvies.md#routes)); `direct-regio` volgt zonder intake bij een vraag over een regionale competitie (MNC, Hans van den Hengel, HvH) zonder KNWU-onderwerp (reden `regio_competitie`) | 1 intake-call + de expert-call; bij `direct-verzet` of `regio_competitie` zonder intake alleen de expert-call | `app/web/intake.py` (`route_before_intake`, `decide_route`), `config.EXPERT_AGENT_IDS` |
+| `router` | Alles anders: vage vragen, lage confidence, geen expert-id, of een intake-fout (de fallback is altijd de router — veilig) | 1 intake-call + router-call (+ expert-call na handoff) | `app/web/intake.py`, `config.MISTRAL_AGENT_ID` |
 
 De route is zichtbaar in `GET /chat/status/{job_id}` als `route` (`bypass` \| `direct-knwu` \| `router`) en in de eval (zie onder).
 
@@ -38,12 +38,12 @@ De route is zichtbaar in `GET /chat/status/{job_id}` als `route` (`bypass` \| `d
 
 | Model | Waarvoor | API | Config |
 | --- | --- | --- | --- |
-| `mistral-small-latest` | Light-model intake: één call per bericht die het bericht als JSON classificeert (intentie, domein, discipline, geboortejaar, confidence), temperature 0 | Chat Completions API | `MISTRAL_INTAKE_MODEL`, prompt in `app/prompts/intake-system.md` |
+| `mistral-small-latest` | Light-model intake: één call per bericht die het bericht als JSON classificeert (intentie, domein, discipline, geboortejaar, confidence), temperature 0 | Chat Completions API | `MISTRAL_INTAKE_MODEL`, prompt in `app/web/prompts/intake-system.md` |
 | `mistral-small-latest` | `router-agent`: alleen de voordeur, bepaalt het vraagtype en handofft | Conversations API | `scripts/architectures/huidig.json` |
 | `mistral-large-latest` | De domeinexperts `knwu-agent`, `regio-agent`, `club-agent`, `archief-agent` (RAG via `document_library`, `web_search`, handoffs) | Conversations API, `stream: true` | `scripts/architectures/huidig.json` |
-| geen model (Python) | `bypass`-antwoorden uit `app/knwu_categories.json` | — | `app/lookups.py` |
+| geen model (Python) | `bypass`-antwoorden uit `app/domain/knwu_categories.json` | — | `app/domain/lookups.py` |
 
-Alle LLM-calls zitten in de dunne laag `app/mistral_client.py`. De expert-call streamt (SSE); de events voeden de fase in `/chat/status` (`app/phases.py`). Als de stream niet start, valt de job terug op de non-streaming call (`StreamStartError`, #93). Vraagt een agent een function call, dan voert de app die uit (`app/function_calls.py`, #149) en stuurt het resultaat terug in hetzelfde gesprek, met maximaal 3 aanroepen per beurt (ADR-0010). Prompt caching staat aan via `PROMPT_CACHE_KEY` (gecachte input kost 10% van de prijs). De agent-definities (model, library, websearch, handoffs per agent) zijn switchbaar via de active-pointer `scripts/architectures/active` (#95).
+Alle LLM-calls zitten in de dunne laag `app/web/mistral_client.py`. De expert-call streamt (SSE); de events voeden de fase in `/chat/status` (`app/web/phases.py`). Als de stream niet start, valt de job terug op de non-streaming call (`StreamStartError`, #93). Vraagt een agent een function call, dan voert de app die uit (`app/web/function_calls.py`, #149) en stuurt het resultaat terug in hetzelfde gesprek, met maximaal 3 aanroepen per beurt (ADR-0010). Prompt caching staat aan via `PROMPT_CACHE_KEY` (gecachte input kost 10% van de prijs). De agent-definities (model, library, websearch, handoffs per agent) zijn switchbaar via de active-pointer `scripts/architectures/active` (#95).
 
 ## Vragen die Python zelf beantwoordt (deterministische bypass)
 
@@ -74,7 +74,7 @@ De chatrenderer ondersteunt alleen koppen, **vet**, platte lijsten, links en é�
 
 ## Contextregels bij de LLM-routes
 
-Ook als een vraag naar een agent gaat, rekent de app zelf: `app/context.py` voegt deterministische contextregels toe onder het gebruikersbericht — het taalniveau (B1/B2), bij een nieuwe conversatie de datum, per geboortejaar de leeftijdscategorie (weg én veldritseizoen) en licentie, bij een leeftijd in jaren zonder geboortejaar ("kind van 6") een regel dat het geboortejaar onbekend is en de agent eerst daarnaar vraagt (#82), en vertalingen van oude/kalender-aanduidingen (#44, #61). De agents hoeven dus geen categorie uit te rekenen.
+Ook als een vraag naar een agent gaat, rekent de app zelf: `app/web/context.py` voegt deterministische contextregels toe onder het gebruikersbericht — het taalniveau (B1/B2), bij een nieuwe conversatie de datum, per geboortejaar de leeftijdscategorie (weg én veldritseizoen) en licentie, bij een leeftijd in jaren zonder geboortejaar ("kind van 6") een regel dat het geboortejaar onbekend is en de agent eerst daarnaar vraagt (#82), en vertalingen van oude/kalender-aanduidingen (#44, #61). De agents hoeven dus geen categorie uit te rekenen.
 
 ## Agents, tools en handoffs
 
@@ -107,7 +107,7 @@ Voorbeelden uit `app/tests/test_intake.py` en `eval/evalset.yaml` (`verwacht_rou
 
 ## Zichtbaarheid, eval en tests
 
-- De route staat per job in `GET /chat/status/{job_id}` (`route`), de fase in dezelfde response (`app/phases.py`).
+- De route staat per job in `GET /chat/status/{job_id}` (`route`), de fase in dezelfde response (`app/web/phases.py`).
 - De eval spiegelt de productie-flow: `eval/run_eval.py` speelt `beurten` en `vraag` in volgorde af via `recognize_turn` en gebruikt `intake.decide_route`. In `eval/evalset.yaml` assert `verwacht_route` per vraag de route; `eval/last_run.json` rapporteert `per_route` en per vraag `route_reden`. Zie [reference: eval-set](../reference/eval-set.md).
 - Tests: `app/tests/test_intake.py` (route-beslissing incl. fallback), `app/tests/test_lookups.py` (herkenning, profielovergangen en inhoud van de lookups), `app/tests/test_app.py` (vervolgvragen en volgorde van jobs via `POST /chat`).
 - Routecontract: `app/tests/fixtures/routecontract.yaml` legt per gesprek vast of de app een deterministische bypass, `direct-verzet` of een andere inhoudelijke route (`direct-<domein>` of `router`) kiest; `app/tests/test_routecontract.py` speelt elke regel af via `POST /chat`. Een nieuw routeringsgeval krijgt een regel in dat bestand, met `herkomst`; de test toetst alleen de route, niet de antwoordtekst.
@@ -132,13 +132,13 @@ Voorbeelden uit `app/tests/test_intake.py` en `eval/evalset.yaml` (`verwacht_rou
 
 ## Waar in de code
 
-- `app/main.py` — `POST /chat` (lookup-beslissing en lookup-toestand per conversatie, 202 + job), `_run_chat_job` (intake → route → stream; publiceert de lookup-toestand alleen bij de nieuwste revisie), `GET /chat/status`
-- `app/intake.py` — `classify_message` (light LLM-call) en `decide_route` (bypass | direct | router)
-- `app/lookups.py` — `recognize_turn` (herkenning, profielovergangen en berekening), `complete_with_intake` (aanvulling van een onvolledige vraag) en `render_answer` (overzicht)
-- `app/context.py` — deterministische contextregels onder elk bericht
-- `app/phases.py` — SSE-event → fase-tekst
-- `app/mistral_client.py` — dunne API-laag: álle LLM-calls (stream, non-streaming fallback, intake-call)
-- `app/config.py` — alle env vars uit de tabel hierboven
-- `app/knwu_categories.json` — data voor de bypass (categorieën, licenties, verzetten, oude indeling, bron/versie)
+- `app/web/main.py` — `POST /chat` (lookup-beslissing en lookup-toestand per conversatie, 202 + job), `_run_chat_job` (intake → route → stream; publiceert de lookup-toestand alleen bij de nieuwste revisie), `GET /chat/status`
+- `app/web/intake.py` — `classify_message` (light LLM-call) en `decide_route` (bypass | direct | router)
+- `app/domain/lookups.py` — `recognize_turn` (herkenning, profielovergangen en berekening), `complete_with_intake` (aanvulling van een onvolledige vraag) en `render_answer` (overzicht)
+- `app/web/context.py` — deterministische contextregels onder elk bericht
+- `app/web/phases.py` — SSE-event → fase-tekst
+- `app/web/mistral_client.py` — dunne API-laag: álle LLM-calls (stream, non-streaming fallback, intake-call)
+- `app/web/config.py` — alle env vars uit de tabel hierboven
+- `app/domain/knwu_categories.json` — data voor de bypass (categorieën, licenties, verzetten, oude indeling, bron/versie)
 - `scripts/architectures/huidig.json` + `scripts/architectures/active` — agent-definities (model, library, websearch, handoffs)
-- `app/prompts/intake-system.md` — de intake-prompt
+- `app/web/prompts/intake-system.md` — de intake-prompt

@@ -408,7 +408,7 @@ evalset:
   # --- Verzetadvies (#147/#152, ADR-0010) ---
   # Alle fietsen zijn van een jongen geboren in 2011 (U17 Nieuweling, maximaal 7,68 m) met
   # banden 28-622, tenzij anders vermeld. De getallen staan vast in
-  # VerzetEvalsetTests (tests/test_run_eval.py) tegen app/verzet_advies.py; de
+  # VerzetEvalsetTests (tests/test_run_eval.py) tegen app/domain/verzet_advies.py; de
   # eval toetst route, function call en tekst. Het taalniveau is B1: de
   # bron staat dan niet in het antwoord, alleen de voetnoot.
   - id: verzet-voldoet

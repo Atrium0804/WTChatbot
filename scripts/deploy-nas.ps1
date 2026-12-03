@@ -6,7 +6,7 @@
     Kopieert naar /volume1/docker/wtchatbot/ op de NAS:
       - app/docker-compose.nas.yml uit deze repo  -> docker-compose.yaml (NAS-variant, via NPM)
       - de app-source uit app/ van deze repo      -> app/ (build-context; de NAS buildt de image zelf)
-        (losse bestanden + de mappen static/ en prompts/; in totaal 5 ssh/scp-verbindingen)
+        (losse bestanden + de mappen domain/, web/, feedback/ en static/; in totaal 5 ssh/scp-verbindingen)
 
     Usage:
       .\scripts\deploy-nas.ps1              # dry-run: toon wat WOULD worden gekopieerd (veilig, default)
@@ -40,7 +40,7 @@ $RepoDir = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path) 
 $AppSrc  = Join-Path $RepoDir 'app'
 Set-Location $RepoDir
 
-if (-not (Test-Path (Join-Path $AppSrc 'main.py'))) {
+if (-not (Test-Path (Join-Path $AppSrc 'web' 'main.py'))) {
     throw "app/ niet gevonden in '$AppSrc' — draai dit script vanuit de WTChatbot-repo."
 }
 
@@ -56,7 +56,7 @@ $RemoteApp = "$NasRoot/$Service/app"
 $AppFiles = Get-ChildItem -Path $AppSrc -File -Force |
     Where-Object { $_.Name -ne '.env' } |
     ForEach-Object { $_.FullName }
-$AppDirs = @('static', 'prompts') | ForEach-Object { Join-Path $AppSrc $_ }
+$AppDirs = @('domain', 'web', 'feedback', 'static') | ForEach-Object { Join-Path $AppSrc $_ }
 
 # Niet-interactief (BatchMode, -n: geen stdin van de console) en met timeouts,
 # zodat een haperende verbinding afbreekt in plaats van eindeloos te hangen.
@@ -84,11 +84,11 @@ if ($Apply) {
     Send-Scp $AppFiles "$RemoteApp/"
     Write-Host "  sent: $($AppFiles.Count) bestanden uit app/ -> $RemoteApp/"
     Send-Scp $AppDirs "$RemoteApp/" -Recurse
-    Write-Host "  sent: app/static, app/prompts -> $RemoteApp/"
+    Write-Host "  sent: app/domain, app/web, app/feedback, app/static -> $RemoteApp/"
 } else {
     Write-Host "  would send: app/docker-compose.nas.yml -> $NasRoot/$Service/docker-compose.yaml"
     foreach ($f in $AppFiles) { Write-Host "  would send: app/$(Split-Path -Leaf $f) -> $RemoteApp/" }
-    Write-Host "  would send: app/static, app/prompts -> $RemoteApp/"
+    Write-Host "  would send: app/domain, app/web, app/feedback, app/static -> $RemoteApp/"
 }
 
 if ($Apply -and $Up) {

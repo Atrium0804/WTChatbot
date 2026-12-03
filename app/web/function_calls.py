@@ -11,8 +11,8 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from typing import Literal
 
-import verzet_advies
-from mistral_client import FunctionCall, Inputs
+from domain import verzet_advies
+from web.mistral_client import FunctionCall, Inputs
 
 logger = logging.getLogger(__name__)
 

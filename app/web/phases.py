@@ -7,7 +7,7 @@ blijven als fallback. Bij een deterministische bypass (#91) is er géén
 fase — het antwoord verschijnt direct.
 """
 
-import function_calls
+from web import function_calls
 
 PHASE_LEES = "Ik lees je vraag…"
 PHASE_BEREKEN = "Ik bereken de leeftijdscategorie…"

@@ -7,12 +7,12 @@ MISTRAL_API_KEY/MISTRAL_AGENT_ID draait de app in stub-mode (duidelijk gemarkeer
 
 Flow per bericht (#88/#91/#93/#136): lookups.recognize_turn herkent de vraag
 tegen het lookup-profiel van de conversatie -> ReadyForBypass: direct app-antwoord zonder
-LLM-call; anders 202 + background job met light-model intake (intake.py), route
+LLM-call; anders 202 + background job met light-model intake (web/intake.py), route
 bypass (alleen een aangevulde onvolledige lookup), direct-to-expert of router,
 en een streaming Mistral-call wier SSE-events de fase in /chat/status voeden
-(phases.py).
+(web/phases.py).
 
-Run:  uvicorn main:app --host 0.0.0.0 --port 8000   (vanuit app/)
+Run:  uvicorn web.main:app --host 0.0.0.0 --port 8000   (vanuit app/)
 """
 
 import asyncio
@@ -31,16 +31,16 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-import config
-import context
-import function_calls
-import intake
-import knwu_categories
-import lookups
-import mistral_client
-import phases
-import store
-import tracing
+from web import config
+from web import context
+from web import function_calls
+from web import intake
+from domain import knwu_categories
+from domain import lookups
+from web import mistral_client
+from web import phases
+from feedback import store
+from feedback import tracing
 
 STATIC_DIR = config.BASE_DIR / "static"
 

@@ -8,9 +8,9 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import function_calls  # noqa: E402
-import knwu_categories  # noqa: E402
-from mistral_client import FunctionCall  # noqa: E402
+from web import function_calls  # noqa: E402
+from domain import knwu_categories  # noqa: E402
+from web.mistral_client import FunctionCall  # noqa: E402
 
 RULES = knwu_categories.load_rules()
 VALID_ARGS = {

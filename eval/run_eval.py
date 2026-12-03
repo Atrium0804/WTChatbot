@@ -29,7 +29,7 @@ als productie, offline — niet tegen de draaiende bot) en checkt:
 
 Elk bericht krijgt dezelfde contextregels als in productie (taalniveau per
 bericht, datum bij de eerste beurt, categorie bij een geboortejaar;
-app/context.py). Als datum geldt de `peildatum` uit evalset.yaml, niet de
+app/web/context.py). Als datum geldt de `peildatum` uit evalset.yaml, niet de
 rundatum. Het taalniveau komt uit het optionele veld `taalniveau`
 per evalset-entry (default B1, de productiestandaard sinds #52). Per beurt
 legt last_run.json vast welke agent antwoordde (`trace`).
@@ -66,13 +66,13 @@ EVAL_DIR = Path(__file__).parent
 ENV_PATH = EVAL_DIR.parent / ".env"
 sys.path.insert(0, str(EVAL_DIR.parent / "app"))
 
-import context  # noqa: E402  (app-module: dezelfde contextregels als de proxy)
-import function_calls  # noqa: E402  (#152: function-call-lus van de verzet-agent, zoals de app)
-import intake  # noqa: E402  (#91: light intake, zelfde route-beslissing als de app)
-import knwu_categories  # noqa: E402
-import lookups  # noqa: E402  (#91: deterministische bypass, zelfde templates als de app)
-import mistral_client  # noqa: E402
-import verzet_advies  # noqa: E402  (#152: rekenmodule; tests controleren de verwachte getallen)
+from web import context  # noqa: E402  (app-module: dezelfde contextregels als de proxy)
+from web import function_calls  # noqa: E402  (#152: function-call-lus van de verzet-agent, zoals de app)
+from web import intake  # noqa: E402  (#91: light intake, zelfde route-beslissing als de app)
+from domain import knwu_categories  # noqa: E402
+from domain import lookups  # noqa: E402  (#91: deterministische bypass, zelfde templates als de app)
+from web import mistral_client  # noqa: E402
+from domain import verzet_advies  # noqa: E402  (#152: rekenmodule; tests controleren de verwachte getallen)
 
 API_URL = "https://api.mistral.ai/v1/conversations"
 CHAT_COMPLETIONS_URL = os.environ.get(
@@ -180,7 +180,7 @@ def replay_beurt(
 def plan_entry(entry: dict, api_key: str, today: date, rules: dict) -> dict:
     """Spiegel de productie-route van de app per evalvraag (#91/#92/#136).
 
-    Zelfde volgorde als app/main.py: `beurten` en `vraag` gaan in volgorde
+    Zelfde volgorde als app/web/main.py: `beurten` en `vraag` gaan in volgorde
     door lookups.recognize_turn (de lookup-toestand loopt mee, geen tekst
     plakken). Een ReadyForBypass-beslissing is een deterministische bypass (0
     LLM-calls, geen conversation); anders `via: router` (vaste router-route om

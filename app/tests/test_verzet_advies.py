@@ -9,9 +9,9 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import knwu_categories  # noqa: E402
-import verzet_advies  # noqa: E402
-from verzet_advies import (  # noqa: E402
+from domain import knwu_categories  # noqa: E402
+from domain import verzet_advies  # noqa: E402
+from domain.verzet_advies import (  # noqa: E402
     Advice,
     CassetteRange,
     InvalidInput,

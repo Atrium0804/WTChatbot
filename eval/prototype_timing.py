@@ -167,8 +167,8 @@ def main() -> int:
     if not api_key:
         print("MISTRAL_API_KEY ontbreekt")
         return 1
-    import context  # app-module, run_eval heeft sys.path al gezet
-    import knwu_categories
+    from web import context  # app-module, run_eval heeft sys.path al gezet
+    from domain import knwu_categories
 
     today = run_eval.load_peildatum(EVAL_DIR / "evalset.yaml")
     rules = knwu_categories.load_rules()

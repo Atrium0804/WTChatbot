@@ -9,9 +9,9 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import intake  # noqa: E402
-import knwu_categories  # noqa: E402
-import lookups  # noqa: E402
+from web import intake  # noqa: E402
+from domain import knwu_categories  # noqa: E402
+from domain import lookups  # noqa: E402
 
 RULES = knwu_categories.load_rules()
 NOVEMBER_2026 = date(2026, 11, 9)
@@ -236,7 +236,7 @@ def test_classify_message_fallback_bij_ongeldige_json():
 
 def test_system_prompt_komt_uit_apart_bestand():
     # CODING_PRINCIPLES.md: prompts staan in aparte bestanden, niet als lange
-    # strings in de code — de intake-prompt staat in app/prompts/intake-system.md
+    # strings in de code — de intake-prompt staat in app/web/prompts/intake-system.md
     prompt = intake._system_prompt()
     assert "intentie" in prompt
     assert "confidence" in prompt

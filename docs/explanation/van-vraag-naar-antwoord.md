@@ -8,12 +8,12 @@ De chatbot is een **webserver met een chatpagina ervoor** die via een API met ee
 
 ```mermaid
 flowchart LR
-    B["Browser / PWA<br/>(static/)"] -->|"HTTPS via reverse proxy (NPM)"| W["Webserver<br/>(app/main.py)"]
+    B["Browser / PWA<br/>(static/)"] -->|"HTTPS via reverse proxy (NPM)"| W["Webserver<br/>(app/web/main.py)"]
     W -->|"vraag + gespreksgeschiedenis"| A["AI-provider<br/>(Mistral Conversations API)"]
     A -->|"antwoord streamt binnen"| W
     W -->|"antwoord + fasen"| B
     W --> D["SQLite-database<br/>(app/data/wtchat.db)"]
-    W --> T["Tracing / debug<br/>(app/tracing.py)"]
+    W --> T["Tracing / debug<br/>(app/feedback/tracing.py)"]
 ```
 
 Vergelijking met een data-landschap: de webserver is de **serving layer** (zoals een API-laag bovenop een database), de SQLite-database is de **bron van waarheid voor feedback en gespreksstate**, en de AI-provider is een **externe service** die je aanroept met een prompt en die streaming output teruggeeft — vergelijkbaar met een externe compute-service in een pipeline.
@@ -28,18 +28,18 @@ Vergelijking met een data-landschap: de webserver is de **serving layer** (zoals
    2. licentie, 
    3. maximaal toegestaan verzet.
 
-   Dat is een **lookup in een JSON-bestand** (`app/knwu_categories.json`) — te vergelijken met een cache-hit: 0 externe calls, direct antwoord. Zie `deterministische bypass` in het GLOSSARY.
+   Dat is een **lookup in een JSON-bestand** (`app/domain/knwu_categories.json`) — te vergelijken met een cache-hit: 0 externe calls, direct antwoord. Zie `deterministische bypass` in het GLOSSARY.
 
 3. **Anders: 202 + achtergrondtaak.** De webserver zegt "aanvaard" (HTTP 202) en start een achtergrondjob. De browser pollt ondertussen `GET /chat/status/{job_id}` om de voortgang (fase) op te halen — de pagina toont "Ik doorzoek de KNWU-regelgeving…".
 
 4. **Intake (light model).** Eerst één kleine, goedkope AI-call die de vraag classificeert (KNWU / regio / club / verzet). Op basis daarvan kiest de app de route:
    direct naar de juiste expert-agent, of via de router-agent.
 
-5. **De hoofd-call naar de AI.** De app stuurt de prompt + de gespreksgeschiedenis naar de Mistral Conversations API met `stream: true`. Het antwoord komt binnen als een **SSE-stream** (server-sent events): kleine events die de app vertaalt naar fasen en tekst. Als de agent een **tool** wil gebruiken (bijvoorbeeld `bereken_verzet`), pauzeert de stream, voert de app de tool uit (pure Python, `app/function_calls.py`), stuurt het resultaat terug, en de agent gaat verder — maximaal 3 tool-aanroepen per beurt.
+5. **De hoofd-call naar de AI.** De app stuurt de prompt + de gespreksgeschiedenis naar de Mistral Conversations API met `stream: true`. Het antwoord komt binnen als een **SSE-stream** (server-sent events): kleine events die de app vertaalt naar fasen en tekst. Als de agent een **tool** wil gebruiken (bijvoorbeeld `bereken_verzet`), pauzeert de stream, voert de app de tool uit (pure Python, `app/web/function_calls.py`), stuurt het resultaat terug, en de agent gaat verder — maximaal 3 tool-aanroepen per beurt.
 
 6. **Antwoord terug naar de browser.** De tekst wordt opgebouwd uit de stream; bij B2-vragen moet het antwoord een `Bron:`-regel bevatten met de gebruikte bron.
 
-7. **Opslag.** Feedback (duim omlaag + toelichting) gaat naar de SQLite-database (`app/store.py`), met een retentie van 30 dagen. Routing-trace (zonder inhalt) gaat naar `app/tracing.py` voor debugging.
+7. **Opslag.** Feedback (duim omlaag + toelichting) gaat naar de SQLite-database (`app/feedback/store.py`), met een retentie van 30 dagen. Routing-trace (zonder inhalt) gaat naar `app/feedback/tracing.py` voor debugging.
 
 ## Waar state woont
 

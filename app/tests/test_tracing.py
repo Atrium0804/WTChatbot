@@ -17,11 +17,11 @@ os.environ["MISTRAL_API_KEY"] = ""
 os.environ["MISTRAL_AGENT_ID"] = ""
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import config  # noqa: E402
-import intake  # noqa: E402
-import mistral_client  # noqa: E402
-import tracing  # noqa: E402
-from main import create_app  # noqa: E402
+from web import config  # noqa: E402
+from web import intake  # noqa: E402
+from web import mistral_client  # noqa: E402
+from feedback import tracing  # noqa: E402
+from web.main import create_app  # noqa: E402
 
 
 @pytest.fixture

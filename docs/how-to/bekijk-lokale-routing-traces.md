@@ -14,7 +14,7 @@ Volg per bericht de gekozen route, intake, handoffs en tool-aanroepen zonder vra
 
    ```powershell
    $env:LOCAL_DEBUG_TRACES = "1"
-   .\.venv\Scripts\python -m uvicorn main:app --app-dir app --host 127.0.0.1 --port 8000 --log-level info
+   .\.venv\Scripts\python -m uvicorn web.main:app --app-dir app --host 127.0.0.1 --port 8000 --log-level info
    ```
 
 2. Open `http://127.0.0.1:8000/debug` en stel in een andere tab via `http://127.0.0.1:8000/` een vraag.

@@ -20,6 +20,8 @@ flowchart LR
     WEB --> FB[feedback/<br/>store, tracing, performance]
 ```
 
+`domain/`, `web/`, `feedback/` en `static/` zijn de daadwerkelijke packages (v2-1, #168). `chat/`, `llm/` en `knowledge/` zijn het v2-doel en bestaan nog niet — die komen per v2-ticket.
+
 ## Componenten
 
 ### `app/domain/` — deterministische kern

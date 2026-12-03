@@ -10,7 +10,7 @@ het bericht naar een agent.
 Drie pure operaties (geen netwerk/LLM, #124): recognize_turn herkent een
 beurt tegen de lookup-toestand van de conversatie, complete_with_intake vult
 alleen een herkende onvolledige lookup aan met gegronde intakefeiten, en
-render_answer zet een ReadyForBypass-beslissing om in tekst. app/main.py,
+render_answer zet een ReadyForBypass-beslissing om in tekst. app/web/main.py,
 intake.decide_route en eval/run_eval.py (#92) gebruiken dezelfde operaties,
 zodat de eval de productie-flow spiegelt.
 """
@@ -20,9 +20,9 @@ from dataclasses import dataclass, replace
 from datetime import date
 from typing import Literal, TypeAlias
 
-import context
-import knwu_categories
-import message_recognition
+from web import context
+from domain import knwu_categories
+from domain import message_recognition
 
 # Woorden die aangeven dat de vraag méér is dan het kale feit -> geen bypass.
 _MEER_DAN_FEIT = re.compile(

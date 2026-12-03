@@ -18,7 +18,7 @@ kleine zoek-agents: RAG (`document_library`) blijft in de domeinexperts, omdat e
 zoek-agent een extra handoff toevoegt zonder de antwoord-call te besparen. Experts
 handoffen bij onderwerpwissel direct naar elkaar, niet meer terug naar de router. Pure
 lookup-vragen (leeftijdscategorie, licentie, maximaal verzet per discipline, oude
-categorie-indeling — alles in `app/knwu_categories.json`) beantwoordt de app
+categorie-indeling — alles in `app/domain/knwu_categories.json`) beantwoordt de app
 deterministisch zonder LLM; de library wordt pas geraadpleegd bij vervolg- of
 uitlegvragen. De app streamt de run (SSE) zodat de gebruiker de fase ziet
 ("Ik doorzoek de KNWU-regelgeving…", "Ik raadpleeg kenniscentrum.knwu.nl…"), en zet

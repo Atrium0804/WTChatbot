@@ -41,7 +41,7 @@ Handig om de code te verkennen, tests te draaien of zonder risico te experimente
 
    ```powershell
    cd app
-   uvicorn main:app --reload --port 8000
+   uvicorn web.main:app --reload --port 8000
    ```
 
 5. **Open http://localhost:8000/** in je browser en stel een vraag. Je krijgt een
@@ -56,7 +56,7 @@ Handig om de code te verkennen, tests te draaien of zonder risico te experimente
 - De app is een **webserver** (FastAPI) die een chatpagina serveert en de vragen naar de
   AI stuurt. Zonder API-key werkt alles behalve de echte AI-call.
 - De tests draaien offline doordat alle AI-calls via één dunne laag gaan
-  (`app/mistral_client.py`) die in tests wordt vervangen door een neplaag.
+  (`app/web/mistral_client.py`) die in tests wordt vervangen door een neplaag.
 
 ## Volgende stap
 

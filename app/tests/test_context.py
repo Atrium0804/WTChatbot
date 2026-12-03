@@ -6,9 +6,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import context  # noqa: E402
-import knwu_categories  # noqa: E402
-import message_recognition  # noqa: E402
+from web import context  # noqa: E402
+from domain import knwu_categories  # noqa: E402
+from domain import message_recognition  # noqa: E402
 
 RULES = knwu_categories.load_rules()
 NOVEMBER_2026 = date(2026, 11, 9)

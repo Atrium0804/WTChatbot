@@ -22,10 +22,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-import config  # noqa: E402
-import intake  # noqa: E402
-import mistral_client  # noqa: E402
-from main import create_app  # noqa: E402
+from web import config  # noqa: E402
+from web import intake  # noqa: E402
+from web import mistral_client  # noqa: E402
+from web.main import create_app  # noqa: E402
 
 CONTRACT = yaml.safe_load((Path(__file__).parent / "fixtures" / "routecontract.yaml").read_text("utf-8"))
 RULES = CONTRACT["regels"]

@@ -1,8 +1,5 @@
 # Draai de eval-gate
 
-> [!WARNING]
-> Deze pagina is door AI gegenereerd en nog niet door een mens gereviewd.
-
 Deze how-to legt uit hoe je de eval-set draait: de geautomatiseerde test-suite waarmee je
 controleert of de chatbot goed genoeg antwoordt vóór je een wijziging live zet. Het
 schema van de set staat in [eval-set (reference)](../reference/eval-set.md).

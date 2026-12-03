@@ -1,8 +1,5 @@
 # Bekijk lokale routing-traces
 
-> [!WARNING]
-> Deze pagina is door AI gegenereerd en nog niet door een mens gereviewd.
-
 Volg per bericht de gekozen route, intake, handoffs en tool-aanroepen zonder vraag- of antwoordteksten te loggen.
 
 ## Voorwaarden

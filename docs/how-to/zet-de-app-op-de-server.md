@@ -3,9 +3,7 @@
 > [!WARNING]
 > Deze pagina is door AI gegenereerd en nog niet door een mens gereviewd.
 
-Deze how-to beschrijft het deployen van de chatbot naar productie: nu de Synology NAS
-achter NPM (ADR-0007), op termijn de VPS met Caddy (ADR-0002). Voorwaarden: je hebt
-toegang tot de NAS (SSH) en een Mistral API-key.
+Deze how-to beschrijft het deployen van de chatbot naar productie: nu de Synology NAS achter NPM (ADR-0007), op termijn de VPS met Caddy (ADR-0002). Voorwaarden: je hebt toegang tot de NAS (SSH) en een Mistral API-key.
 
 ## Voorwaarden
 
@@ -51,12 +49,9 @@ toegang tot de NAS (SSH) en een Mistral API-key.
    curl https://chat.famstieltjes.nl/healthz
    ```
 
-   Verwacht: HTTP 200 met een JSON-status. Bij `bereikbaarheid: false` is de Mistral API
-   niet bereikbaar met de key in `.env` — controleer dan de key en de agent-ID's
-   (een 404 code 3000 betekent: agent bestaat niet in de workspace van deze key).
-
-5. **Stel de reverse proxy in** (eenmalig, in NPM): proxy host `chat.famstieltjes.nl` →
-   `http://wtchatbot:8000` met HTTPS.
+   Verwacht: HTTP 200 met een JSON-status. Bij `bereikbaarheid: false` is de Mistral API niet bereikbaar met de key in `.env` — controleer dan de key en de agent-ID's (een 404 code 3000 betekent: agent bestaat niet in de workspace van deze key).
+   
+5. **Stel de reverse proxy in** (eenmalig, in NPM): proxy host `chat.famstieltjes.nl` → `http://wtchatbot:8000` met HTTPS.
 
 ## Controle
 
@@ -67,6 +62,4 @@ toegang tot de NAS (SSH) en een Mistral API-key.
 
 ## VPS (einddoel)
 
-Op de VPS werkt het met `app/docker-compose.yml` (app + Caddy, automatische HTTPS via
-`app/Caddyfile` op `wtchat.famstieltjes.nl`). Dezelfde `.env`-aanpak; Caddy regelt TLS.
-Zie ADR-0002/ADR-0007 voor de afweging NAS vs VPS.
+Op de VPS werkt het met `app/docker-compose.yml` (app + Caddy, automatische HTTPS via `app/Caddyfile` op `wtchat.famstieltjes.nl`). Dezelfde `.env`-aanpak; Caddy regelt TLS.  Zie ADR-0002/ADR-0007 voor de afweging NAS vs VPS.

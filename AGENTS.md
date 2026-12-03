@@ -27,3 +27,5 @@ Agent-communicatie met de gebruiker (taal van het bericht volgen, non-native spe
 ### Architectuur
 
 Bij elke wijziging in `app/` of v2-werk: raadpleeg eerst de [componentkaart](docs/explanation/componentkaart.md) — de zeven componenten, hun interfaces en het hergebruik/verbeteren/rebuild-verdict; de v2-doelstelling staat in [ADR-0011](docs/adr/0011-v2-een-agent-app-zijdse-orkestratie.md) en de open besluiten in issue #162.
+
+Maak of wijzig je een package in `app/` (nieuw component of interface-wijziging)? Werk dan in dezelfde PR ook de per-package reference-pagina in `docs/reference/` bij (template: doel, publieke interface, werking, tests, links — zie [knowledge.md](docs/reference/knowledge.md) als voorbeeld) en link ernaar vanuit de componentkaart.

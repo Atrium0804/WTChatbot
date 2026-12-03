@@ -6,6 +6,7 @@ foutpaden (Error-event, gestrande stream, leeg antwoord, lege script).
 
 import json
 import sys
+import time
 from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 
@@ -62,6 +63,11 @@ def test_fasen_komen_uit_de_eigen_events():
         on_event=lambda event: seen.append(phases.phase_for_event(event)),
     )
     assert seen == [phases.PHASE_OPSTELLEN, phases.PHASE_KLAAR]
+
+
+def test_usage_event_geeft_geen_fasewissel():
+    # v2-7: het Usage-event is geen fase — de GUI blijft in de huidige fase
+    assert phases.phase_for_event(events.Usage(prompt_tokens=1, completion_tokens=1)) is None
 
 
 def test_tool_loop_voert_call_uit_en_stuurt_resultaat_terug():
@@ -214,3 +220,63 @@ def test_on_event_krijgt_elke_event():
     assert [type(e) for e in seen] == [events.TextDelta, events.ToolCall, events.Done]
     # onbekende tool krijgt de generieke tool-fase
     assert phases.phase_for_event(seen[1]) == phases.PHASE_TOOL
+
+
+# --- performance-metingen op het TurnResult (v2-7, #174) ---
+
+
+def test_resultaat_bevat_metingen_zonder_tools():
+    result = _run([[events.TextDelta("Hallo"), events.Done()]])
+    assert result.llm_ms >= 0.0
+    assert result.tool_ms == 0.0  # geen tool-aanroepen in deze beurt
+    # eerste zichtbare output (basis voor "eerste fase < 3 s"): de TextDelta
+    assert result.first_output_ms >= 0.0
+    assert result.usage is None  # de fake geeft geen usage mee
+
+
+def test_metingen_tellen_over_meerdere_chat_calls_en_tool_calls():
+    def chat(system, turns, tools):
+        if len(turns) == 1:
+            # 100 ms: ruim boven de timergranulariteit, zodat de meting > 0 is
+            time.sleep(0.1)
+            yield _call("call-1")
+        else:
+            yield events.Done("klaar")
+
+    def execute_tool(call):
+        time.sleep(0.1)
+        return '{"ok": true}'
+
+    result = turn_loop.run_turn(
+        fake.scripted_chat(chat),
+        system="s",
+        turns=[events.UserTurn("vraag")],
+        tools=[TOOL],
+        execute_tool=execute_tool,
+        max_iterations=5,
+    )
+    assert result.iterations == 2
+    assert result.llm_ms >= 50.0  # de sleep in de chat()-ronde zit in de meting
+    assert result.tool_ms >= 50.0  # de sleep in execute_tool zit in de meting
+    # eerste zichtbare output is hier de ToolCall (de tool-fase), ná de chat-sleep
+    assert 50.0 <= result.first_output_ms <= result.llm_ms
+
+
+def test_usage_wordt_gesommeerd_over_chat_calls():
+    def chat(system, turns, tools):
+        if len(turns) == 1:
+            yield events.Usage(prompt_tokens=10, completion_tokens=4)
+            yield _call("call-1")
+        else:
+            yield events.Usage(prompt_tokens=30, completion_tokens=6)
+            yield events.Done("klaar")
+
+    result = turn_loop.run_turn(
+        fake.scripted_chat(chat),
+        system="s",
+        turns=[events.UserTurn("vraag")],
+        tools=[TOOL],
+        execute_tool=lambda call: "{}",
+        max_iterations=5,
+    )
+    assert result.usage == events.Usage(prompt_tokens=40, completion_tokens=10)

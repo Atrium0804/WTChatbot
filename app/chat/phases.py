@@ -26,12 +26,15 @@ TOOL_FASE = {
 }
 
 
-def phase_for_event(event: events.Event) -> str:
-    """Map één turn-loop-event naar de fase die de GUI toont."""
+def phase_for_event(event: events.Event) -> str | None:
+    """Map één turn-loop-event naar de fase die de GUI toont; `None` = geen
+    fase-wissel (het Usage-event van v2-7 is geen fase)."""
     if isinstance(event, events.TextDelta):
         return PHASE_OPSTELLEN
     if isinstance(event, events.ToolCall):
         return TOOL_FASE.get(event.name, PHASE_TOOL)
     if isinstance(event, events.Done):
         return PHASE_KLAAR
+    if isinstance(event, events.Usage):
+        return None
     return PHASE_FOUT  # Error

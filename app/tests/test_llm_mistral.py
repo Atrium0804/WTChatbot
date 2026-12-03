@@ -271,6 +271,60 @@ def test_zonder_tools_geen_tools_in_body():
     assert "tools" not in post.call_args.kwargs["json"]
 
 
+# --- token-usage (v2-7, #174) ---
+
+
+def _usage_regel(prompt: int, completion: int) -> str:
+    """De afsluitende usage-chunk (choices leeg, usage gevuld) bij include_usage."""
+    return "data: " + json.dumps(
+        {
+            "id": "cmpl-1",
+            "object": "chat.completion.chunk",
+            "choices": [],
+            "usage": {"prompt_tokens": prompt, "completion_tokens": completion},
+        }
+    )
+
+
+def test_usage_chunk_wordt_usage_event_voor_done():
+    lines = [
+        _chunk({"content": "antwoord"}),
+        _chunk({}, finish_reason="stop"),
+        _usage_regel(120, 45),
+        "data: [DONE]",
+    ]
+    with patch("requests.post", return_value=FakeResp(lines)) as post:
+        result = _collect(_adapter())
+    assert result == [
+        events.TextDelta("antwoord"),
+        events.Usage(prompt_tokens=120, completion_tokens=45),
+        events.Done(),
+    ]
+    # de adapter vraagt de usage expliciet aan
+    assert post.call_args.kwargs["json"]["stream_options"] == {"include_usage": True}
+
+
+def test_usage_in_tool_ronde_wordt_ook_doorgegeven():
+    lines = [
+        _tool_delta(0, call_id="call_1", name="bereken_verzet", arguments="{}"),
+        _chunk({}, finish_reason="tool_calls"),
+        _usage_regel(80, 12),
+        "data: [DONE]",
+    ]
+    with patch("requests.post", return_value=FakeResp(lines)):
+        result = _collect(_adapter())
+    assert result == [
+        events.ToolCall("call_1", "bereken_verzet", "{}"),
+        events.Usage(prompt_tokens=80, completion_tokens=12),
+    ]
+
+
+def test_zonder_usage_chunk_geen_usage_event():
+    with patch("requests.post", return_value=FakeResp([_chunk({}, "stop"), "data: [DONE]"])):
+        result = _collect(_adapter())
+    assert result == [events.Done()]
+
+
 def test_turn_loop_foutpad_via_error_event_endigt_in_turn_error():
     with patch("requests.post", return_value=FakeResp([], status=500, text="server error")):
         with pytest.raises(turn_loop.TurnError, match="500"):

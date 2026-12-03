@@ -50,6 +50,7 @@ from domain import knwu_categories
 from domain import lookups
 from web import mistral_client
 from web import phases
+from feedback import performance
 from feedback import store
 from feedback import tracing
 from chat import agent as chat_agent
@@ -166,6 +167,7 @@ def create_app(
                 store.purge_old(db, config.FEEDBACK_RETENTION_DAYS)
                 if config.FLOW == "v2":
                     conversation_store.purge_old(db, config.CONVERSATION_RETENTION_DAYS)
+                    performance.purge_old(db, config.FEEDBACK_RETENTION_DAYS)
                 logger.info("periodieke purge gedraaid")
             except Exception as exc:
                 # huishoudwerk: een faalende run mag de app niet neerhalen
@@ -214,8 +216,11 @@ def create_app(
         # v2-6 (#173): conversation-store voor de volledige gesprekshistorie,
         # zelfde DB en purge-patroon als de feedback-store (retentie:
         # CONVERSATION_RETENTION_DAYS, default 2 dagen).
+        # v2-7 (#174): performance-store voor de content-vrije meting per beurt.
         conversation_store.init_db(db)
         conversation_store.purge_old(db, config.CONVERSATION_RETENTION_DAYS)
+        performance.init_db(db)
+        performance.purge_old(db, config.FEEDBACK_RETENTION_DAYS)
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
@@ -516,13 +521,15 @@ def create_app(
         language_level: str,
         today_date: date,
         trace: tracing.Trace,
+        precheck_ms: float,
     ) -> None:
         """#169/#170/#172 v2-flow: de turn-loop draait in de app (chat/turn_loop.py) met de
         provider-adapter (Mistral Chat Completions, llm/mistral/). De agent krijgt de
         sturende systeemprompt (chat/agent.py) en de tools (chat/tools.py: corpus-tools
         over de FTS5-index + bereken_verzet); de app voert ze zelf uit. Fasen komen uit
         de eigen events van de turn-loop (chat/phases.py); /chat/status leest ze zoals
-        in v1. Een gefaalde of gestrande beurt eindigt in een nette foutmelding."""
+        in v1. Een gefaalde of gestrande beurt eindigt in een nette foutmelding.
+        Sinds v2-7 (#174) levert elke beurt een content-vrije performance-meting op."""
         conversation_id = turn.conversation_id
         job = state["jobs"][job_id]
         job["status"] = "working"
@@ -531,7 +538,9 @@ def create_app(
         trace.record("route", route="agent", reason="v2_turn_loop")
 
         def on_event(event: llm_events.Event) -> None:
-            job["phase"] = chat_phases.phase_for_event(event)
+            phase = chat_phases.phase_for_event(event)
+            if phase is not None:
+                job["phase"] = phase
             if isinstance(event, llm_events.Error):
                 trace.record("llm_error", reason=event.message)
 
@@ -586,7 +595,32 @@ def create_app(
             job["phase"] = chat_phases.PHASE_KLAAR
             job["answer"] = answer
             job["conversation_id"] = conversation_id
-            # performance-tracking per beurt (duur, calls, iteraties) volgt in #174
+            # v2-7 (#174): de performance-meting van deze beurt — content-vrij,
+            # in de performance-store én in de trace (patroon van de routing-traces)
+            total_ms = trace.elapsed_ms()
+            usage = result.usage
+            performance.record_turn(
+                db,
+                conversation_id=conversation_id,
+                route="agent",
+                precheck_ms=precheck_ms,
+                llm_ms=result.llm_ms,
+                tool_ms=result.tool_ms,
+                llm_calls=result.iterations,
+                first_output_ms=result.first_output_ms,
+                prompt_tokens=usage.prompt_tokens if usage else None,
+                completion_tokens=usage.completion_tokens if usage else None,
+                total_ms=total_ms,
+            )
+            trace.record(
+                "performance",
+                llm_calls=result.iterations,
+                llm_ms=round(result.llm_ms, 1),
+                tool_ms=round(result.tool_ms, 1),
+                first_output_ms=round(result.first_output_ms, 1),
+                prompt_tokens=usage.prompt_tokens if usage else None,
+                completion_tokens=usage.completion_tokens if usage else None,
+            )
             trace.record("done")
         except asyncio.CancelledError:
             trace.record("cancelled", reason="job_cancelled")
@@ -595,6 +629,16 @@ def create_app(
             job["status"] = "error"
             job["phase"] = chat_phases.PHASE_FOUT
             job["error"] = f"{FOUTMELDING_OPHALEN} ({exc})"
+            # v2-7: ook de mislukte beurt telt mee (ok=0; de samenvatting rekent
+            # alleen over geslaagde beurten)
+            performance.record_turn(
+                db,
+                conversation_id=conversation_id,
+                route=job.get("route", "onbekend"),
+                ok=False,
+                precheck_ms=precheck_ms,
+                total_ms=trace.elapsed_ms(),
+            )
             trace.record("error", reason=type(exc).__name__)
 
     def _new_job(initial_phase: str) -> str:
@@ -636,6 +680,15 @@ def create_app(
         if isinstance(decision, lookups.NeedsInputForBypass):
             trace.record("route", route="aanvulling", reason="lookup_needs_input")
             answer = lookups.render_clarification(decision)
+            # v2-7 (#174): de 0-call aanvullingsbeurt telt ook mee in de meting
+            performance.record_turn(
+                db,
+                conversation_id=conversation_id,
+                route="aanvulling",
+                precheck_ms=trace.elapsed_ms(),
+                llm_calls=0,
+                total_ms=trace.elapsed_ms(),
+            )
             return _direct_response(conversation_id, message, answer, trace, route="aanvulling")
         job_id = _new_job(chat_phases.PHASE_LEES)
         return _spawn_job(
@@ -647,6 +700,7 @@ def create_app(
                 language_level,
                 today_date,
                 trace,
+                precheck_ms=trace.elapsed_ms(),
             ),
             trace,
             conversation_id,
@@ -684,6 +738,16 @@ def create_app(
             trace.record("route", route="bypass", reason="regex_lookup")
             answer = lookups.render_answer(decision, payload.language_level)
             route = "bypass" if config.FLOW == "v2" else None
+            if config.FLOW == "v2":
+                # v2-7 (#174): de 0-call bypass telt ook mee in de meting
+                performance.record_turn(
+                    db,
+                    conversation_id=conversation_id,
+                    route="bypass",
+                    precheck_ms=trace.elapsed_ms(),
+                    llm_calls=0,
+                    total_ms=trace.elapsed_ms(),
+                )
             return _direct_response(conversation_id, message, answer, trace, route=route)
         if config.FLOW == "v2":
             return _chat_v2(
@@ -741,6 +805,16 @@ def create_app(
             return JSONResponse({"error": "Niet gevonden."}, status_code=404)
         return {"traces": traces.snapshot()}
 
+    @app.get("/debug/performance")
+    async def debug_performance(request: Request):
+        """v2-7 (#174): de performance-metingen per beurt, opvraagbaar voor
+        beheer/analyse achter dezelfde opt-in loopback-gate als de traces —
+        zonder database-inzicht in gespreksinhoud (de meting is content-vrij)."""
+        if not tracing.local_debug_allowed(request, config.LOCAL_DEBUG_TRACES):
+            return JSONResponse({"error": "Niet gevonden."}, status_code=404)
+        performance.init_db(db)  # ook zonder FLOW=v2 opvraagbaar (lege tabel)
+        return {"performance": performance.turns(db), "summary": performance.summary(db)}
+
     @app.get("/chat/status/{job_id}")
     async def chat_status(job_id: str):
         """#85: poll-endpoint voor de achtergrond-job van /chat. Geeft status +
@@ -792,8 +866,10 @@ def create_app(
             store.save_feedback(db, rating="positive")
         store.purge_old(db, config.FEEDBACK_RETENTION_DAYS)
         if config.FLOW == "v2":
-            # zelfde purge-cadans voor de conversation-store (v2-6, #173)
+            # zelfde purge-cadans voor de conversation-store (v2-6, #173) en de
+            # performance-store (v2-7, #174)
             conversation_store.purge_old(db, config.CONVERSATION_RETENTION_DAYS)
+            performance.purge_old(db, config.FEEDBACK_RETENTION_DAYS)
         return {"ok": True}
 
     @app.get("/healthz")

@@ -8,6 +8,7 @@ het iteratieplafond. Fasen worden ontleend aan deze eigen events via `on_event`
 """
 
 import json
+import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
@@ -22,6 +23,7 @@ from llm.events import (
     ToolResultTurn,
     ToolSpec,
     Turn,
+    Usage,
 )
 
 
@@ -38,6 +40,11 @@ class TurnResult:
     answer: str
     tool_calls: tuple[ExecutedTool, ...]
     iterations: int  # aantal chat()-calls in deze beurt
+    # performance-metingen (v2-7, #174): content-vrij, alleen duur/aantallen
+    llm_ms: float = 0.0  # totale duur van alle chat()-calls
+    tool_ms: float = 0.0  # totale duur van alle tool-uitvoeringen
+    first_output_ms: float = 0.0  # tijd tot eerste zichtbaar event (TextDelta/ToolCall)
+    usage: Usage | None = None  # som van het tokenverbruik over alle calls
 
 
 class TurnError(RuntimeError):
@@ -67,10 +74,30 @@ def run_turn(
     history = list(turns)
     text_parts: list[str] = []
     executed: list[ExecutedTool] = []
+    turn_started = time.monotonic()
+    llm_ms = 0.0
+    tool_ms = 0.0
+    first_output_ms: float | None = None
+    usage: Usage | None = None
     for iteration in range(1, max_iterations + 1):
         calls: list[ToolCall] = []
+        call_started = time.monotonic()
         try:
             for event in chat_fn(system, history, tools):
+                if isinstance(event, Usage):
+                    if usage is None:
+                        usage = event
+                    else:
+                        usage = Usage(
+                            prompt_tokens=usage.prompt_tokens + event.prompt_tokens,
+                            completion_tokens=usage.completion_tokens + event.completion_tokens,
+                        )
+                    if on_event is not None:
+                        on_event(event)
+                    continue
+                if first_output_ms is None and isinstance(event, (TextDelta, ToolCall)):
+                    # eerste zichtbare fase (tekst of tool) — basis voor "eerste fase < 3 s"
+                    first_output_ms = (time.monotonic() - turn_started) * 1000
                 if on_event is not None:
                     on_event(event)
                 if isinstance(event, TextDelta):
@@ -81,7 +108,15 @@ def run_turn(
                     answer = event.answer or "".join(text_parts)
                     if not answer.strip():
                         raise TurnError("het model gaf een leeg antwoord")
-                    return TurnResult(answer, tuple(executed), iteration)
+                    return TurnResult(
+                        answer,
+                        tuple(executed),
+                        iteration,
+                        llm_ms=llm_ms + (time.monotonic() - call_started) * 1000,
+                        tool_ms=tool_ms,
+                        first_output_ms=first_output_ms or 0.0,
+                        usage=usage,
+                    )
                 elif isinstance(event, Error):
                     raise TurnError(event.message)
         except TurnError:
@@ -89,17 +124,20 @@ def run_turn(
         except Exception as exc:
             # een gestrande stream: de iterator zelf gooit
             raise TurnError(f"de stream strandde: {exc}") from exc
+        llm_ms += (time.monotonic() - call_started) * 1000
         if not calls:
             raise TurnError("de stream eindigde zonder Done-event")
         history.append(AssistantTurn("".join(text_parts), tuple(calls)))
         text_parts = []
         for call in calls:
+            tool_started = time.monotonic()
             try:
                 result = execute_tool(call)
             except Exception as exc:
                 result = json.dumps(
                     {"error": f"tool '{call.name}' faalde in de app: {exc}"}, ensure_ascii=False
                 )
+            tool_ms += (time.monotonic() - tool_started) * 1000
             executed.append(ExecutedTool(call, result))
             history.append(ToolResultTurn(call.call_id, call.name, result))
     raise IterationLimitExceeded(

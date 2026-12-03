@@ -45,7 +45,7 @@ flowchart LR
 
 - **v1:** `mistral_client.py` — dunne laag over de Conversations API (streaming, function-calls, handoff-semanticiek).
 - **v2:** neutrale event-interface `chat(system, turns, tools) -> Iterator[Event]` (`TextDelta`/`ToolCall`/`Done`/`Error`) met per provider een adapter (`mistral/` eerste, `anthropic/` ná de gate). Tool-loop in de app, niet in de adapter.
-- **v2-verdict: rebuild.** Sinds #169 bestaat de provider-neutrale interface in `llm/events.py` plus de gescripte fake adapter (`llm/fake.py`, demo + testdubbel); sinds #170 (v2-3) is de echte Mistral Chat Completions-adapter er in `llm/mistral/` (model/reasoning via `LLM_MODEL`/`LLM_REASONING` in de omgevingsconfiguratie).
+- **v2-verdict: rebuild.** Sinds #169 bestaat de provider-neutrale interface in `llm/events.py` plus de gescripte fake adapter (`llm/fake.py`, demo + testdubbel); sinds #170 (v2-3) is de echte Mistral Chat Completions-adapter er in `llm/mistral/` (model/reasoning via `LLM_MODEL`/`LLM_REASONING` in de omgevingsconfiguratie). Details: [reference/llm.md](../reference/llm.md).
 
 ### `app/knowledge/` — kennis en retrieval
 
@@ -56,7 +56,7 @@ flowchart LR
 ### `app/feedback/` — logging en tracking
 
 - **v1:** `store.py` (SQLite-feedback, alleen content bij duim-omlaag, retentie/purge), `tracing.py` (content-vrije routing-traces).
-- **v2:** performance-tracking per turn: duur van intake, LLM-calls en tools, plus aantal calls/tokens en route (#162 besluit 7). De gesprekshistorie zelf staat sinds v2-6 (#173) in de conversation-store van `chat/` (zelfde SQLite-bestand en purge-patroon, eigen 2-dagen-retentie; privacy-notitie in de UI bij de cutover bijgewerkt).
+- **v2:** performance-tracking per turn: duur van intake, LLM-calls en tools, plus aantal calls/tokens en route (#162 besluit 7) — sinds v2-7 (#174) gebouwd als `performance.py` (content-vrije `turn_performance`-tabel, p50/p90-samenvatting voor de acceptatiegate, `/debug/performance` achter de bestaande loopback-gate). De gesprekshistorie zelf staat sinds v2-6 (#173) in de conversation-store van `chat/` (zelfde SQLite-bestand en purge-patroon, eigen 2-dagen-retentie; privacy-notitie in de UI bij de cutover bijgewerkt). Details: [reference/feedback.md](../reference/feedback.md).
 - **v2-verdict: verbeteren.**
 
 ### `app/static/` — GUI/PWA

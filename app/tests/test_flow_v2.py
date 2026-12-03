@@ -338,6 +338,98 @@ def test_v2_geschiedenis_overleeft_herstart(tmp_path, monkeypatch, open_clients)
     assert isinstance(calls[1][1], events.AssistantTurn) and calls[1][1].content == "antwoord 1"
 
 
+# --- performance-meting per beurt (v2-7, #174) ---
+
+
+def test_v2_performance_meting_na_agent_beurt(tmp_path, monkeypatch, open_clients):
+    from feedback import performance
+
+    client = make_client(tmp_path, monkeypatch, open_clients)  # demo_adapter
+    resp = client.post("/chat", json={"message": "Hoe zit het met de verzekering?", "client_id": "c"})
+    body, _ = _poll(client, resp.json()["job_id"])
+    assert body["status"] == "done"
+    rows = performance.turns(str(tmp_path / "test.db"))
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["route"] == "agent"
+    assert row["ok"] == 1
+    assert row["llm_calls"] == 1  # de demo-adapter antwoordt in één chat-call
+    assert row["total_ms"] > 0.0
+    assert row["precheck_ms"] is not None
+    assert row["first_output_ms"] is not None
+    # zonder echte provider geen usage: kolommen blijven leeg, niet 0
+    assert row["prompt_tokens"] is None and row["completion_tokens"] is None
+
+
+def test_v2_performance_bypass_en_aanvulling_zijn_0_call_beurten(tmp_path, monkeypatch, open_clients):
+    from feedback import performance
+
+    client = make_client(tmp_path, monkeypatch, open_clients)
+    resp = client.post(
+        "/chat", json={"message": "In welke categorie rijdt een jongen uit 2015?", "client_id": "c"}
+    )
+    assert resp.status_code == 200
+    resp2 = client.post("/chat", json={"message": "Welk verzet mag ik?", "client_id": "c"})
+    assert resp2.status_code == 200
+    rows = performance.turns(str(tmp_path / "test.db"))
+    assert sorted(r["route"] for r in rows) == ["aanvulling", "bypass"]
+    assert all(r["llm_calls"] == 0 for r in rows)
+    assert all(r["ok"] == 1 for r in rows)
+    assert all(r["total_ms"] is not None for r in rows)
+
+
+def test_v2_performance_mislukte_beurt_ok_0(tmp_path, monkeypatch, open_clients):
+    from feedback import performance
+
+    client = make_client(
+        tmp_path, monkeypatch, open_clients, script=[[events.Error("provider weg")]]
+    )
+    resp = client.post("/chat", json={"message": "Hoe zit het met de verzekering?", "client_id": "c"})
+    body, _ = _poll(client, resp.json()["job_id"])
+    assert body["status"] == "error"
+    rows = performance.turns(str(tmp_path / "test.db"))
+    assert len(rows) == 1
+    assert rows[0]["ok"] == 0
+    assert rows[0]["route"] == "agent"
+
+
+def test_v2_performance_trace_event_is_content_vrij(tmp_path, monkeypatch, open_clients):
+    VRAAG = "uniekevraag-perf-trace-789"
+
+    def chat(system, turns, tools):
+        yield events.TextDelta("antwoord")
+        yield events.Done()
+
+    monkeypatch.setattr(config, "FLOW", "v2")
+    monkeypatch.setattr(config, "LOCAL_DEBUG_TRACES", True)
+    app = create_app(db_path=str(tmp_path / "test.db"), v2_chat_fn=fake.scripted_chat(chat))
+    client = TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 50000))
+    client.__enter__()
+    open_clients.append(client)
+    resp = client.post("/chat", json={"message": VRAAG, "client_id": "c"})
+    _poll(client, resp.json()["job_id"])
+    snapshot = json.dumps(client.get("/debug/traces").json()["traces"])
+    assert "performance" in snapshot  # de meting zit in de trace
+    assert VRAAG not in snapshot and "antwoord" not in snapshot
+
+
+def test_v2_debug_performance_geeft_metingen_en_samenvatting(tmp_path, monkeypatch, open_clients):
+    monkeypatch.setattr(config, "FLOW", "v2")
+    monkeypatch.setattr(config, "LOCAL_DEBUG_TRACES", True)
+    app = create_app(db_path=str(tmp_path / "test.db"))
+    client = TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 50000))
+    client.__enter__()
+    open_clients.append(client)
+    resp = client.post(
+        "/chat", json={"message": "In welke categorie rijdt een jongen uit 2015?", "client_id": "c"}
+    )
+    assert resp.status_code == 200
+    data = client.get("/debug/performance").json()
+    assert len(data["performance"]) == 1
+    assert data["summary"]["count"] == 1
+    assert data["performance"][0]["route"] == "bypass"
+
+
 def test_v2_traces_bevatten_geen_gespreksinhoud(tmp_path, monkeypatch, open_clients):
     """#173: ook met de conversation-store staan vraag- en antwoordteksten niet
     in de traces (zelfde privacy-afspraak als de feedback-store, #149)."""

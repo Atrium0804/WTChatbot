@@ -18,6 +18,8 @@ AGENTS = {"router-agent", "knwu-agent", "regio-agent", "club-agent", "archief-ag
 FIELDS = {
     "route", "reason", "agent", "previous_agent", "tool", "confidence", "duration_ms",
     "input", "outcome",
+    # v2-7 (#174): performance-meting per beurt — alleen aantallen/duur, nooit inhoud
+    "llm_calls", "llm_ms", "tool_ms", "first_output_ms", "prompt_tokens", "completion_tokens",
 }
 
 
@@ -48,6 +50,10 @@ class Trace:
         self._route: str | float | None = None
         self._status = "working"
         self._lock = threading.Lock()
+
+    def elapsed_ms(self) -> float:
+        """Verlopen tijd sinds de start van de beurt (voor de performance-meting)."""
+        return (time.monotonic() - self._start) * 1000
 
     def record(self, event: str, **fields: str | float | None) -> None:
         """Only callers' fixed diagnostic fields belong here, never API payloads."""

@@ -29,6 +29,7 @@ from llm.events import (
     ToolResultTurn,
     ToolSpec,
     Turn,
+    Usage,
     UserTurn,
 )
 
@@ -108,6 +109,8 @@ def _stream(
         "messages": _messages(system, turns),
         "stream": True,
         "reasoning_effort": reasoning,
+        # v2-7 (#174): vraag het tokenverbruik mee als afsluitende usage-chunk
+        "stream_options": {"include_usage": True},
     }
     if tools:
         body["tools"] = _tool_defs(tools)
@@ -131,6 +134,7 @@ def _stream(
     calls: dict[int, dict] = {}
     saw_done = False
     saw_finish = False
+    usage: Usage | None = None
     try:
         for raw in resp.iter_lines(decode_unicode=True):
             line = raw.decode("utf-8") if isinstance(raw, bytes) else raw
@@ -148,6 +152,12 @@ def _stream(
             if isinstance(error, dict) and error.get("message"):
                 yield _error(f"Mistral stream error: {error['message']}")
                 return
+            usage_data = chunk.get("usage")
+            if isinstance(usage_data, dict) and usage_data.get("prompt_tokens") is not None:
+                usage = Usage(
+                    prompt_tokens=int(usage_data["prompt_tokens"]),
+                    completion_tokens=int(usage_data.get("completion_tokens") or 0),
+                )
             for choice in chunk.get("choices") or []:
                 delta = choice.get("delta") or {}
                 content = delta.get("content")
@@ -176,8 +186,12 @@ def _stream(
             yield ToolCall(
                 call_id=call["id"], name=call["name"], arguments="".join(call["args"])
             )
+        if usage is not None:
+            yield usage
         return
     if saw_done or saw_finish:
+        if usage is not None:
+            yield usage
         yield Done()
     else:
         yield _error("de stream eindigde onverwacht zonder afsluit-event")

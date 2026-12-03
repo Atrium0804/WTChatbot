@@ -309,7 +309,7 @@ Een tekst omzetten in een vector (lijst getallen) die betekenis vangt, om semant
 Het live binnensturen van het antwoord als reeks events (server-sent events), in plaats van wachten tot het complete antwoord. Maakt fasen en time-to-first-token mogelijk.
 
 **Event / TextDelta**:
-Eén bericht in de stream. In de provider-neutrale v2-interface (`chat(...) -> Iterator[Event]`) zijn de soorten `TextDelta` (stukje antwoordtekst), `ToolCall`, `Done`, `Error`.
+Eén bericht in de stream. In de provider-neutrale v2-interface (`chat(...) -> Iterator[Event]`) zijn de soorten `TextDelta` (stukje antwoordtekst), `ToolCall`, `Done`, `Error` en `Usage` (tokenverbruik van de call, #174).
 
 **Gespreksgeschiedenis**:
 De eerdere berichten van een gesprek die bij elke call worden meegestuurd, zodat het model op volgvragen kan ingaan. In v1 bewaart Mistral deze (conversation_id); v2 bewaart de turns in de eigen SQLite-database (ADR-0011).
@@ -325,6 +325,9 @@ Offline modus zonder API-key: `/chat` antwoordt met een duidelijk gemarkeerd `[S
 
 **Latency / time-to-first-token**:
 Doorlooptijd van een vraag; time-to-first-token is de tijd tot het eerste zichtbare stukje antwoord. v2-gate: p50 < 30s (ADR-0011).
+
+**Performance-meting (v2)**:
+De content-vrije cijfers per beurt (`app/feedback/performance.py`, #174): duur van de onderdelen (pre-check, LLM-calls, tools), aantal LLM-calls, tokenverbruik, route en het moment van de eerste zichtbare output. In de eigen SQLite (`turn_performance`), opvraagbaar via `/debug/performance`; de p50/p90-samenvatting is de basis voor de latency-acceptatiegate. Mislukte beurten staan met `ok = 0` en tellen niet mee in de samenvatting.
 
 **Reverse proxy**:
 De server vóór de app die HTTPS regelt en het verkeer doorstuurt (NPM op de NAS, Caddy op de VPS-doel).

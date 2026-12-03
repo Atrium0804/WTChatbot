@@ -2,7 +2,8 @@
  voor het eerst gebouwd in de tracer bullet #169) — de enige nieuwe seam.
 
 Een provider-adapter is een functie `chat(system, turns, tools) -> Iterator[Event]`
-met events `TextDelta`, `ToolCall`, `Done` en `Error`. De tool-loop draait in de
+met events `TextDelta`, `ToolCall`, `Done`, `Error` en (optioneel, vóór `Done`)
+`Usage` voor het tokenverbruik van de call. De tool-loop draait in de
 app (`chat/turn_loop.py`), niet in de adapter. Deze module bevat alleen
 provider-neutrale data: geen Mistral-/Anthropic-types.
 """
@@ -45,6 +46,16 @@ class TextDelta:
 
 
 @dataclass(frozen=True)
+class Usage:
+    """Tokenverbruik van één chat-call (v2-7, #174): content-vrij, alleen aantallen.
+    Als event in de stream ge-yield door adapters die usage meesturen (vóór Done);
+    de turn-loop sommeert ze over alle calls. Geen fase-wissel."""
+
+    prompt_tokens: int
+    completion_tokens: int
+
+
+@dataclass(frozen=True)
 class Done:
     """De stream is voltooid. `answer` is de volledige tekst als de provider die
     in één keer meestuurt; leeg = de geaccumuleerde TextDelta's vormen het antwoord."""
@@ -59,7 +70,7 @@ class Error:
     message: str
 
 
-Event: TypeAlias = TextDelta | ToolCall | Done | Error
+Event: TypeAlias = TextDelta | ToolCall | Done | Error | Usage
 
 
 @dataclass(frozen=True)

@@ -32,6 +32,14 @@ Elke pagina hoort bij precies één categorie en staat in de bijbehorende map. M
 - **Index bijwerken:** zet een nieuwe pagina in de `README.md` van haar map.
 - **Diagrammen** in Mermaid, geen screenshots van diagrammen.
 
+## Doelgroep en communicatie
+
+- **Wie leest dit?** Documenteer alsof de lezer de app- en AI-technieken niet kent. De beheerder heeft een technische achtergrond uit een ander IT-domein (data engineering): leg elk concept bij eerste gebruik kort uit en verwijs naar het [GLOSSARY.md](../GLOSSARY.md) of een pagina in `explanation/`. Geen onuitgelegd jargon.
+- **Plain language:** korte zinnen, geen vage afkortingen zonder uitleg. Analogieën naar een ander technisch domein (database, ETL, CI) zijn welkom en helpen.
+- **Non-native speaker:** de lezer is mogelijk geen native speaker van het Nederlands — schrijf in eenvoudig, correct Nederlands; bij twijfel: kortere zinnen.
+- **Termen:** gebruik de canonieke termen uit het GLOSSARY exact; als je een term invoert die er nog niet staat, voeg hem daar toe in plaats van een synoniem te bedenken.
+- **Taal van de conversatie:** in issues, PR's en chat volg je de taal van de auteur van het bericht (de repo-documentatie is Nederlands).
+
 ## AI-gegenereerde pagina's
 
 Zet direct onder de titel van een pagina die nog niet door een mens is nagelezen:

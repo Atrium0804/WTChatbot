@@ -20,6 +20,10 @@ The five canonical triage roles, each label string equal to its name: `needs-tri
 
 Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
 
+### Communicatie
+
+Agent-communicatie met de gebruiker (taal van het bericht volgen, non-native speaker, canonieke GLOSSARY-termen, `/wait-what` her-vertellen): zie `docs/agents/communicatie.md`.
+
 ### Architectuur
 
 Bij elke wijziging in `app/` of v2-werk: raadpleeg eerst de [componentkaart](docs/explanation/componentkaart.md) — de zeven componenten, hun interfaces en het hergebruik/verbeteren/rebuild-verdict; de v2-doelstelling staat in [ADR-0011](docs/adr/0011-v2-een-agent-app-zijdse-orkestratie.md) en de open besluiten in issue #162.

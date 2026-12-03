@@ -246,3 +246,61 @@ De benoemde eindverantwoordelijke (plus vervanger) voor ntfy-alerts, feedback-tr
 **Webapp (PWA)**:
 De chatbot als installeerbare webapp op de telefoon: manifest + service worker + iconen in `app/static/` installatie vereist HTTPS (zie ADR-0007).
 _Avoid_: "app" (suggereert een store-app — via Capacitor is een apart post-MVP-pad), "bladwijzer", "link op het beginscherm"
+
+## AI- en app-technieken
+
+Uitleg voor niet-AI-lezers: zie [taalmodel en onderliggende technieken](docs/explanation/taalmodel-en-technieken.md) en [van vraag naar antwoord](docs/explanation/van-vraag-naar-antwoord.md).
+
+**Taalmodel (LLM)**:
+Een programma getraind op enorme hoeveelheden tekst dat een vervolg genereert op een gegeven invoer (prompt). Weet niets over de club uit zichzelf; alle clubkennis komt uit de documenten die het model bij de vraag krijgt (RAG).
+_Avoid_: "de AI" als vage aanduiding; "het brein"
+
+**Prompt**:
+De volledige invoer naar het taalmodel: system prompt + gespreksgeschiedenis + de nieuwe vraag.
+
+**System prompt**:
+De vaste instructieregel bovenaan de prompt (wie de bot is, welke bronnen leidend zijn, toon, "verzin niets"). Staat per agent in `scripts/prompts/`.
+_Avoid_: "de/ai prompt" als vage term; "instructions" in het Nederlands
+
+**Token**:
+De eenheid waarin een taalmodel tekst verwerkt en rekent (een woord of een deel ervan). Bepaalt zowel de kosten als de maximale lengte van invoer/uitvoer.
+
+**Tool (function call)**:
+Een functie die het model aan de app kan vragen uit te voeren (bijv. `bereken_verzet`); de app voert uit en stuurt het resultaat terug in het gesprek.
+
+**Agent**:
+Een AI-configuratie met eigen system prompt en kennis, plus optionele tools/handoffs op het Mistral-platform (v1: router + domeinexperts). In v2 (ADR-0011) is er één agent zonder platform.
+
+**Handoff**:
+Het doorgeven van een gesprek van de ene agent naar de andere binnen het Mistral-platform; elke handoff is een extra model-call met de hele geschiedenis — de hoofdoorzaak van v1-latency.
+_Avoid_: "doorsturen" als vage term
+
+**RAG (retrieval-augmented generation)**:
+Het opzoeken van relevante documentstukken vóór het genereren, zodat het model antwoordt op basis van de eigen documenten in plaats van eigen "kennis".
+
+**FTS (full-text search)**:
+Zoeken op letterlijke woorden in een geïndexeerd corpus (SQLite FTS5 in v2) — te vergelijken met een inverted index. Alternatief: embeddings.
+
+**Embedding**:
+Een tekst omzetten in een vector (lijst getallen) die betekenis vangt, om semantisch te zoeken ("kettingblad" vindt "tandwielverhouding"). Nauwkeuriger bij parafrases, wel extra verwerking bij document-updates.
+
+**Streaming (SSE)**:
+Het live binnensturen van het antwoord als reeks events (server-sent events), in plaats van wachten tot het complete antwoord. Maakt fasen en time-to-first-token mogelijk.
+
+**Event / TextDelta**:
+Eén bericht in de stream. In de provider-neutrale v2-interface (`chat(...) -> Iterator[Event]`) zijn de soorten `TextDelta` (stukje antwoordtekst), `ToolCall`, `Done`, `Error`.
+
+**Gespreksgeschiedenis**:
+De eerdere berichten van een gesprek die bij elke call worden meegestuurd, zodat het model op volgvragen kan ingaan. In v1 bewaart Mistral deze (conversation_id); v2 bewaart de turns in de eigen SQLite-database (ADR-0011).
+
+**Prompt caching**:
+Herhaalde invoer (system prompt, documenten) door de provider maar één keer laten verwerken; goedkoper en sneller. In deze app via `PROMPT_CACHE_KEY`.
+
+**Stub-mode**:
+Offline modus zonder API-key: `/chat` antwoordt met een duidelijk gemarkeerd `[STUB]`-voorbeeldantwoord, zodat je lokaal kunt ontwikkelen en testen.
+
+**Latency / time-to-first-token**:
+Doorlooptijd van een vraag; time-to-first-token is de tijd tot het eerste zichtbare stukje antwoord. v2-gate: p50 < 30s (ADR-0011).
+
+**Reverse proxy**:
+De server vóór de app die HTTPS regelt en het verkeer doorstuurt (NPM op de NAS, Caddy op de VPS-doel).

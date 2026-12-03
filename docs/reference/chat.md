@@ -50,7 +50,7 @@ Het `chat`-package is het v2-gesprekcomponent uit de componentkaart: de app-zijd
 | `turns` | `(db_path, conversation_id) -> list[dict]` | De beurten van een conversatie als `{question, answer}`, oudste eerst |
 | `purge_old` | `(db_path, retention_days) -> int` | Verwijder gesprekken waarvan de laatste beurt ouder is dan de retentie; geef het aantal verwijderde beurten terug |
 
-De store deelt de SQLite-database van de feedback-store (`DATABASE_PATH`) en volgt hetzelfde patroon (opslag, purge, geen content in traces). De purge is op **gespreksniveau**: een actief gesprek behoudt zijn eerdere beurten, een gesprek met geen enkele beurt binnen de retentie verdwijnt geheel.
+De store deelt de SQLite-database van de feedback-store (`DATABASE_PATH`) en volgt hetzelfde patroon (opslag, purge, geen content in traces): antwoorden worden bij opslag gekapt op `FEEDBACK_MAX_TEXT_LENGTH` (2000 tekens), de purge is op **gespreksniveau** en draait op dezelfde cadans — bij het opstarten én bij elke feedback-POST — zodat een langlopend proces de retentie blijft afdwingen. Een actief gesprek behoudt zijn eerdere beurten; een gesprek met geen enkele beurt binnen de retentie verdwijnt geheel. `save_turn` herstelt zichzelf van een gelijktijdige insert op hetzelfde gesprek (retry op de UNIQUE-wedstrijd om `seq`).
 
 ## Hoe het werkt
 
@@ -70,7 +70,7 @@ flowchart LR
 2. **Tools** — `chat/tools.py` definieert de specs en voert ze uit: de `zoek_*`-tools halen treffers op via `knowledge/search.py` over de FTS5-index (`KNOWLEDGE_DB_PATH`, opgebouwd uit `KNOWLEDGE_CORPUS_ROOT`); `bereken_verzet` delegateert naar `domain/verzet_tool.py` (gedeeld met de v1-flow, hergebruik van de deterministische kern `domain/verzet_advies.py`). Toolresultaten zijn JSON; fouten gaan als `{"error": ...}` terug het gesprek in.
 3. **Turn-loop** — `run_turn` stuurt system-prompt + turns + tool-specs naar de adapter, voert `ToolCall`s zelf uit via `execute_tool` en herhaalt tot `Done`/`Error`, maximaal `TURN_MAX_ITERATIONS` chat-calls.
 4. **Fasen** — elke event wordt gemapt naar een fase-tekst; `web/main.py` zet die in `job["phase"]` en de GUI pollt `/chat/status` zoals in v1.
-5. **Conversation-store (#173)** — `web/main.py` slaat na elke geslaagde v2-beurt de vraag + het (van `[BRONCONFLICT]`-markers gezuiverde) antwoord op via `save_turn` en geeft vóór de beurt de eerdere beurten uit `turns` mee als `UserTurn`/`AssistantTurn`. Vervolgvragen houden daarmee context, ook na herstart van de app — er is geen platformconversatie-id nodig. Bij `FLOW=v2` initialiseert en purgt `create_app` de store bij het opstarten.
+5. **Conversation-store (#173)** — `web/main.py` slaat na elke geslaagde v2-beurt de vraag + het (van `[BRONCONFLICT]`-markers gezuiverde) antwoord op via `save_turn` en geeft vóór de beurt de eerdere beurten uit `turns` mee als `UserTurn`/`AssistantTurn`. Ook directe 200-beurten (bypass, aanvullingsvraag) staan in de store — alle beurten van het gesprek dus. Vervolgvragen houden daarmee context, ook na herstart van de app — er is geen platformconversatie-id nodig. Bij `FLOW=v2` initialiseert en purgt `create_app` de store bij het opstarten; de purge herhaalt bij elke feedback-POST (zelfde cadans als de feedback-retentie).
 
 ## Configuratie
 

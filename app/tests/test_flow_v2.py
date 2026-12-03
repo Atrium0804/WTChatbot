@@ -366,3 +366,66 @@ def test_v2_traces_bevatten_geen_gespreksinhoud(tmp_path, monkeypatch, open_clie
     snapshot = json.dumps([store.snapshot() for store in stores])
     assert VRAAG not in snapshot
     assert ANTWOORD not in snapshot
+
+
+def test_v2_purge_bij_feedback_post_verwijdert_oude_gesprekken(tmp_path, monkeypatch, open_clients):
+    """#173: zelfde purge-cadans als de feedback-store — bij opstarten én bij
+    elke feedback-POST, dus ook terwijl het proces doorloopt."""
+    from chat import conversation_store as cstore
+    from datetime import datetime, timedelta, timezone
+    import sqlite3 as s3
+
+    client = make_client(tmp_path, monkeypatch, open_clients)
+    db = str(tmp_path / "test.db")
+    old = (datetime.now(timezone.utc) - timedelta(days=31)).isoformat()
+    with s3.connect(db) as conn:
+        conn.execute(
+            "INSERT INTO conversation_turns (conversation_id, seq, question, answer, timestamp)"
+            " VALUES ('oud', 1, 'oude vraag', 'oud antwoord', ?)",
+            (old,),
+        )
+    assert len(cstore.turns(db, "oud")) == 1
+    client.post("/feedback", json={"rating": "positive"})
+    assert cstore.turns(db, "oud") == []
+
+
+def test_v2_opgeslagen_antwoord_is_gekapd_op_2000_tekens(tmp_path, monkeypatch, open_clients):
+    """#173: zelfde tekstlimiet als de feedbackgeschiedenis (FEEDBACK_MAX_TEXT_LENGTH)."""
+    from chat import conversation_store as cstore
+
+    def lang(system: str, turns: Sequence[events.Turn], tools: Sequence[events.ToolSpec]) -> Iterator[events.Event]:
+        yield events.TextDelta("x" * 5000)
+        yield events.Done()
+
+    client = make_client(tmp_path, monkeypatch, open_clients, chat_fn=lang)
+    resp = client.post("/chat", json={"message": "vraag", "client_id": "c"})
+    body, _ = _poll(client, resp.json()["job_id"])
+    assert body["status"] == "done"
+    db = str(tmp_path / "test.db")
+    turns = cstore.turns(db, body["conversation_id"])
+    assert len(turns) == 1
+    assert len(turns[0]["answer"]) == 2000
+
+
+def test_v2_bypass_en_aanvullingsbeurten_staan_in_de_geschiedenis(tmp_path, monkeypatch, open_clients):
+    """#173: 'alle beurten' — ook directe 200-beurten (aanvullingsvraag, bypass)
+    worden opgeslagen en als geschiedenis aan de turn-loop meegegeven."""
+    calls: list[list[events.Turn]] = []
+
+    def spy(system: str, turns: Sequence[events.Turn], tools: Sequence[events.ToolSpec]) -> Iterator[events.Event]:
+        calls.append(list(turns))
+        yield events.TextDelta("agent-antwoord")
+        yield events.Done()
+
+    client = make_client(tmp_path, monkeypatch, open_clients, chat_fn=spy)
+    resp1 = client.post("/chat", json={"message": "Welk verzet mag ik?", "client_id": "c"})
+    assert resp1.status_code == 200  # aanvullingsvraag, 0-call
+    conv_id = resp1.json()["conversation_id"]
+    resp2 = client.post("/chat", json={"message": "En hoe zit het met de verzekering?", "client_id": "c", "conversation_id": conv_id})
+    assert resp2.status_code == 202
+    body, _ = _poll(client, resp2.json()["job_id"])
+    assert body["status"] == "done"
+    # geschiedenis: aanvullingsvraag + het aanvullingsantwoord, dan de nieuwe beurt
+    assert len(calls[0]) == 3
+    assert isinstance(calls[0][0], events.UserTurn) and calls[0][0].content == "Welk verzet mag ik?"
+    assert isinstance(calls[0][1], events.AssistantTurn) and "geboortejaar" in calls[0][1].content

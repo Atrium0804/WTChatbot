@@ -4,15 +4,17 @@ conversation_turns-tabel; de turn-loop krijgt eerdere beurten uit deze store
 mee, zodat vervolgvragen context behouden zonder enige platformconversatie-id.
 
 Privacy (zelfde afspraak als de feedback-store): retentie van
-CONVERSATION_RETENTION_DAYS (30) dagen, daarna automatische purge — op
-gespreksniveau, zodat een actief gesprek zijn eerdere beurten behoudt.
-Content-vrije tracing (feedback/tracing.py) raakt deze store niet: de traces
-van de v2-flow bevatten geen vraag- of antwoordtekst (#149).
+CONVERSATION_RETENTION_DAYS (30) dagen, daarna purge — op gespreksniveau,
+zodat een actief gesprek zijn eerdere beurten behoudt. De purge draait op
+dezelfde cadans als de feedback-retentie: bij het opstarten en bij elke
+feedback-POST. Content-vrije tracing (feedback/tracing.py) raakt deze store
+niet: de traces van de v2-flow bevatten geen vraag- of antwoordtekst (#149).
 """
 
 import sqlite3
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
+
+from db import connect
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS conversation_turns (
@@ -27,29 +29,31 @@ CREATE TABLE IF NOT EXISTS conversation_turns (
 """
 
 
-def connect(db_path: str) -> sqlite3.Connection:
-    Path(db_path).parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(db_path)
-    conn.row_factory = sqlite3.Row
-    return conn
+def save_turn(db_path: str, conversation_id: str, *, question: str, answer: str) -> None:
+    """Sla één beurt op; seq loopt per conversatie op en maakt de volgorde
+    deterministisch, ook als twee beurten binnen dezelfde seconde vallen.
+    Bij een gelijktijdige beurt op hetzelfde gesprek (beide lezen dezelfde
+    MAX(seq)) verliest de eerste insert de UNIQUE-wedstrijd: dan opnieuw
+    proberen — de volgende poging ziet de gewonnen seq."""
+    timestamp = datetime.now(timezone.utc).isoformat()
+    for attempt in range(3):
+        try:
+            with connect(db_path) as conn:
+                conn.execute(
+                    "INSERT INTO conversation_turns (conversation_id, seq, question, answer, timestamp)"
+                    " SELECT ?, COALESCE(MAX(seq), 0) + 1, ?, ?, ?"
+                    " FROM conversation_turns WHERE conversation_id = ?",
+                    (conversation_id, question, answer, timestamp, conversation_id),
+                )
+            return
+        except sqlite3.IntegrityError:
+            if attempt == 2:
+                raise
 
 
 def init_db(db_path: str) -> None:
     with connect(db_path) as conn:
         conn.executescript(SCHEMA)
-
-
-def save_turn(db_path: str, conversation_id: str, *, question: str, answer: str) -> None:
-    """Sla één beurt op; seq loopt per conversatie op en maakt de volgorde
-    deterministisch, ook als twee beurten binnen dezelfde seconde vallen."""
-    timestamp = datetime.now(timezone.utc).isoformat()
-    with connect(db_path) as conn:
-        conn.execute(
-            "INSERT INTO conversation_turns (conversation_id, seq, question, answer, timestamp)"
-            " SELECT ?, COALESCE(MAX(seq), 0) + 1, ?, ?, ?"
-            " FROM conversation_turns WHERE conversation_id = ?",
-            (conversation_id, question, answer, timestamp, conversation_id),
-        )
 
 
 def turns(db_path: str, conversation_id: str) -> list[dict]:

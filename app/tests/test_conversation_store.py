@@ -69,3 +69,18 @@ def test_init_db_is_idempotent(tmp_path):
     conversation_store.save_turn(db, "c1", question="vraag", answer="antwoord")
     conversation_store.init_db(db)
     assert len(conversation_store.turns(db, "c1")) == 1
+
+
+def test_save_turn_herstelt_van_gelijktijdige_insert(tmp_path):
+    """#173: twee gelijktijdige beurten lezen dezelfde MAX(seq); de verliezer van
+    de UNIQUE-wedstrijd moet opnieuw proberen en dan de gewonnen seq pakken.
+    Gesimuleerd: de concurrentie-beurt bezet de volgende seq vóór de retry."""
+    db = str(tmp_path / "conv.db")
+    conversation_store.init_db(db)
+    conversation_store.save_turn(db, "c1", question="eerste", answer="a1")
+    with sqlite3.connect(db) as conn:
+        _insert_turn(conn, "c1", 2, "concurrentie", "a2", "nu")
+    conversation_store.save_turn(db, "c1", question="derde", answer="a3")
+    assert [t["question"] for t in conversation_store.turns(db, "c1")] == [
+        "eerste", "concurrentie", "derde",
+    ]

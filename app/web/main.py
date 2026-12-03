@@ -244,8 +244,12 @@ def create_app(
         )
         turns.append({"question": message, "answer": answer})
         if config.FLOW == "v2":
+            # antwoordlimiet zoals in de feedbackgeschiedenis (FEEDBACK_MAX_TEXT_LENGTH)
             conversation_store.save_turn(
-                db, conversation_id, question=message, answer=answer
+                db,
+                conversation_id,
+                question=message,
+                answer=answer[: config.FEEDBACK_MAX_TEXT_LENGTH],
             )
         return answer
 
@@ -761,6 +765,9 @@ def create_app(
         else:
             store.save_feedback(db, rating="positive")
         store.purge_old(db, config.FEEDBACK_RETENTION_DAYS)
+        if config.FLOW == "v2":
+            # zelfde purge-cadans voor de conversation-store (v2-6, #173)
+            conversation_store.purge_old(db, config.CONVERSATION_RETENTION_DAYS)
         return {"ok": True}
 
     @app.get("/healthz")

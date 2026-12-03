@@ -100,6 +100,22 @@ python eval/run_eval.py --selectie snel    # alleen de 5 vragen van selectie 'sn
 
 Met `--selectie <naam>` draait de runner alleen de vragen van die benoemde selectie uit `evalset.yaml`, in evalset-volgorde — handig voor een snelle vergelijking (bv. v1 vs v2 op dezelfde vragen met dezelfde duurmeting). De gate (≥ 90%) is alleen betekenisvol op de volledige set; bij een selectie is de exit-code en `gate_gehaald` in `last_run.json` informatief. De timingkolommen (`duur_ms` per vraag, `per_route.gemiddelde_duur_ms`) blijven gewoon vergelijkbaar.
 
+### Flow-parameter: v1 vs v2 (#175)
+
+```bash
+python eval/run_eval.py --flow v1                   # huidige Mistral Conversations-agents (default)
+python eval/run_eval.py --flow v2                   # app-zijde turn-loop (ADR-0011)
+python eval/run_eval.py --flow v2 --selectie snel   # snelle v2-vergelijking op 5 vragen
+```
+
+Bij `--flow v2` spiegelt de runner de v2-flow van de app (`web/main.py`): dezelfde deterministische pre-check (`bypass`/`aanvulling`, 0 LLM-calls), anders de turn-loop (`chat/turn_loop.run_turn`) met de Mistral Chat Completions-adapter (model/reasoning/timeout uit de omgevingsconfiguratie, `web/config.py`) en de corpus-tools over de FTS5-index. De runner bouwt de index zo nodig eerst bij (`knowledge_index.ensure_index`, zoals de app bij `FLOW=v2`).
+
+Bij v2 is het routevocabulaire anders: `bypass`/`aanvulling`/`agent`. Daarom wordt in een v2-run alleen `verwacht_route: bypass` geassert (de pre-check is in beide flows gelijk); de v1-routes `direct-*`/`router` gaan in v2 naar de enkele agent. De `verwachte_agent`-check vervalt in v2 (één agent, geen handoffs). Per vraag staat tevens `first_output_ms` in het resultaat — de tijd tot het eerste zichtbare event (tekst of tool), de basis voor de gate "eerste fase < 3 s".
+
+**Websearch-cases zijn bij `--flow v2` uitgesloten**: fase 1 van v2 heeft geen websearch-tool (de agent legt uit en verwijst, ADR-0011/#167). De uitgesloten cases staan met toelichting in de summary van `last_run.json` onder `uitgesloten_voor_v2` en tellen niet mee in de gate — zodat de vergelijking met v1 eerlijk blijft. Bij v1 (default) gelden ze wel, inclusief de harde 100%-gate.
+
+In de summary van `last_run.json` staat voorts `flow` (`"v1"`/`"v2"`) en `selectie`, zodat v1- en v2-runs naast elkaar te vergelijken zijn: score, `duur_ms`, `per_route`, `first_output_ms`.
+
 | Variabele (uit `.env` in de repo-root) | Betekenis |
 | --- | --- |
 | `MISTRAL_API_KEY` | Verplicht |

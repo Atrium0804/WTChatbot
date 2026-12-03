@@ -12,6 +12,12 @@ bypass (alleen een aangevulde onvolledige lookup), direct-to-expert of router,
 en een streaming Mistral-call wier SSE-events de fase in /chat/status voeden
 (web/phases.py).
 
+Met FLOW=v2 (ADR-0011, #169) draait de v2-flow: dezelfde 0-call pre-check
+(bypass direct, onvolledige lookup als aanvullingsvraag zonder intake-call),
+daarna een background job met de eigen turn-loop (chat/turn_loop.py) en een
+provider-adapter (llm/; nu de fake adapter). Fasen komen uit de eigen events
+(chat/phases.py); /chat en /chat/status blijven ongewijzigd.
+
 Run:  uvicorn web.main:app --host 0.0.0.0 --port 8000   (vanuit app/)
 """
 
@@ -41,6 +47,11 @@ from web import mistral_client
 from web import phases
 from feedback import store
 from feedback import tracing
+from chat import agent as chat_agent
+from chat import phases as chat_phases
+from chat import turn_loop
+from llm import events as llm_events
+from llm import fake as llm_fake
 
 STATIC_DIR = config.BASE_DIR / "static"
 
@@ -114,9 +125,22 @@ def stub_answer(message: str) -> str:
     )
 
 
+# User-facing foutmelding bij een gefaalde chat-job; gedeeld door de v1- en v2-flow.
+FOUTMELDING_OPHALEN = "Er ging iets mis bij het ophalen van het antwoord. Probeer het opnieuw."
+
+
+def _tool_spec(function_tool: dict) -> llm_events.ToolSpec:
+    """Zet een OpenAI-stijl function-tooldefinitie om in de provider-neutrale ToolSpec."""
+    fn = function_tool["function"]
+    return llm_events.ToolSpec(
+        name=fn["name"], description=fn["description"], parameters=fn["parameters"]
+    )
+
+
 def create_app(
     db_path: Optional[str] = None,
     today: Callable[[], date] = context.today_in_netherlands,
+    v2_chat_fn: llm_events.ChatFn | None = None,
 ) -> FastAPI:
     db = db_path or config.DATABASE_PATH
     store.init_db(db)
@@ -139,6 +163,11 @@ def create_app(
     # referentie kan een lopende chat-job door de garbage collector verdwijnen.
     background_tasks: set[asyncio.Task] = set()
     traces = tracing.TraceStore(enabled=config.LOCAL_DEBUG_TRACES)
+    # #169 v2-flow: provider-adapter voor de turn-loop (standaard de gescripte
+    # fake adapter; de echte Mistral-adapter volgt in #170). Tests kunnen via
+    # `v2_chat_fn` een eigen scripted adapter injecteren.
+    chat_fn_v2 = v2_chat_fn if v2_chat_fn is not None else llm_fake.demo_adapter()
+    v2_tools = [_tool_spec(function_calls.BEREKEN_VERZET_TOOL)]
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
@@ -224,15 +253,21 @@ def create_app(
         return True
 
     def _direct_response(
-        conversation_id: str, message: str, answer: str, trace: tracing.Trace
+        conversation_id: str,
+        message: str,
+        answer: str,
+        trace: tracing.Trace,
+        route: str | None = None,
     ) -> JSONResponse:
-        """Synchroon 200-antwoord: stub-mode óf deterministische bypass (#91)."""
+        """Synchroon 200-antwoord: stub-mode óf deterministische bypass (#91).
+        `route` (alleen gezet in de v2-flow, #169) komt in het body zodat het
+        routecontract de pre-check-route van een 200-antwoord kan toetsen."""
         answer = _record_turn(conversation_id, message, answer)
         trace.record("done")
-        return JSONResponse(
-            {"conversation_id": conversation_id, "answer": answer},
-            headers={"X-Trace-ID": trace.id},
-        )
+        body: dict = {"conversation_id": conversation_id, "answer": answer}
+        if route is not None:
+            body["route"] = route
+        return JSONResponse(body, headers={"X-Trace-ID": trace.id})
 
     async def _route_after_intake(
         turn: LookupTurn, message: str, today_date: date, trace: tracing.Trace
@@ -412,8 +447,140 @@ def create_app(
         except Exception as exc:
             job["status"] = "error"
             job["phase"] = phases.PHASE_FOUT
-            job["error"] = f"Er ging iets mis bij het ophalen van het antwoord. Probeer het opnieuw. ({exc})"
+            job["error"] = f"{FOUTMELDING_OPHALEN} ({exc})"
             trace.record("error", reason=type(exc).__name__)
+
+    async def _run_chat_job_v2(
+        job_id: str,
+        turn: LookupTurn,
+        message: str,
+        language_level: str,
+        today_date: date,
+        trace: tracing.Trace,
+    ) -> None:
+        """#169 v2-flow: de turn-loop draait in de app (chat/turn_loop.py) met de
+        provider-adapter (nu de fake adapter). Fasen komen uit de eigen events van
+        de turn-loop (chat/phases.py); /chat/status leest ze zoals in v1. Een
+        gefaalde of gestrande beurt eindigt in een nette foutmelding in de chat."""
+        conversation_id = turn.conversation_id
+        job = state["jobs"][job_id]
+        job["status"] = "working"
+        job["phase"] = chat_phases.PHASE_LEES
+        job["route"] = "agent"
+        trace.record("route", route="agent", reason="v2_turn_loop")
+
+        def on_event(event: llm_events.Event) -> None:
+            job["phase"] = chat_phases.phase_for_event(event)
+            if isinstance(event, llm_events.Error):
+                trace.record("llm_error", reason=event.message)
+
+        def execute_tool(call: llm_events.ToolCall) -> str:
+            outcome = function_calls.execute(
+                mistral_client.FunctionCall(
+                    tool_call_id=call.call_id, name=call.name, arguments=call.arguments
+                ),
+                year=today_date.year,
+                rules=category_rules,
+            )
+            # #149: setup en uitkomst, nooit geboortejaar of geslacht
+            trace.record(
+                "function_call",
+                tool=call.name if call.name in function_calls.KNOWN_FUNCTIONS else "unknown",
+                reason=outcome.status,
+                input=outcome.trace_input,
+                outcome=outcome.trace_outcome,
+            )
+            return outcome.result
+
+        try:
+            # net als in v1: taalniveau en eventuele bypass-feiten uit een
+            # aangenomen verzetaanbod gaan als contextregels mee de beurt in
+            system = f"{chat_agent.system_prompt()}\n\n{context.language_line(language_level)}"
+            user_message = message
+            if turn.verzet_offer:
+                user_message = context.add_context(
+                    message, lookups.verzet_offer_context(turn.verzet_offer)
+                )
+            result = await run_in_threadpool(
+                turn_loop.run_turn,
+                chat_fn_v2,
+                system=system,
+                turns=[llm_events.UserTurn(user_message)],
+                tools=v2_tools,
+                execute_tool=execute_tool,
+                max_iterations=config.TURN_MAX_ITERATIONS,
+                on_event=on_event,
+            )
+            answer = _record_turn(conversation_id, message, result.answer)
+            job["status"] = "done"
+            job["phase"] = chat_phases.PHASE_KLAAR
+            job["answer"] = answer
+            job["conversation_id"] = conversation_id
+            # performance-tracking per beurt (duur, calls, iteraties) volgt in #174
+            trace.record("done")
+        except asyncio.CancelledError:
+            trace.record("cancelled", reason="job_cancelled")
+            raise
+        except Exception as exc:
+            job["status"] = "error"
+            job["phase"] = chat_phases.PHASE_FOUT
+            job["error"] = f"{FOUTMELDING_OPHALEN} ({exc})"
+            trace.record("error", reason=type(exc).__name__)
+
+    def _new_job(initial_phase: str) -> str:
+        """Registreer een pending background-job (#85); geef de job_id terug."""
+        job_id = uuid.uuid4().hex
+        state["jobs"][job_id] = {
+            "status": "pending",
+            "phase": initial_phase,
+            "created_at": time.time(),
+        }
+        return job_id
+
+    def _spawn_job(
+        job_id: str, job_coro, trace: tracing.Trace, conversation_id: str
+    ) -> JSONResponse:
+        """Start de chat-job in een background task en geef het 202-antwoord (#85)."""
+        job_task = asyncio.create_task(job_coro)
+        background_tasks.add(job_task)
+        job_task.add_done_callback(background_tasks.discard)
+        return JSONResponse(
+            {"job_id": job_id, "conversation_id": conversation_id},
+            status_code=202,
+            headers={"X-Trace-ID": trace.id},
+        )
+
+    def _chat_v2(
+        conversation_id: str,
+        message: str,
+        decision: lookups.NeedsInputForBypass | lookups.NotEligibleForBypass,
+        accepted_turn_count: int,
+        verzet_offer: lookups.VerzetOffer | None,
+        language_level: str,
+        today_date: date,
+        trace: tracing.Trace,
+    ) -> JSONResponse:
+        """#169 v2-flow: de deterministische pre-check blijft een 0-call pre-check —
+        een onvolledige lookup wordt een aanvullingsvraag (geen intake-call meer);
+        pas daarna draait de turn-loop met de provider-adapter in een background job."""
+        if isinstance(decision, lookups.NeedsInputForBypass):
+            trace.record("route", route="aanvulling", reason="lookup_needs_input")
+            answer = lookups.render_clarification(decision)
+            return _direct_response(conversation_id, message, answer, trace, route="aanvulling")
+        job_id = _new_job(chat_phases.PHASE_LEES)
+        return _spawn_job(
+            job_id,
+            _run_chat_job_v2(
+                job_id,
+                LookupTurn(conversation_id, accepted_turn_count, decision, verzet_offer),
+                message,
+                language_level,
+                today_date,
+                trace,
+            ),
+            trace,
+            conversation_id,
+        )
 
     @app.post("/chat")
     async def chat(payload: ChatRequest):
@@ -446,7 +613,19 @@ def create_app(
         if isinstance(decision, lookups.ReadyForBypass):
             trace.record("route", route="bypass", reason="regex_lookup")
             answer = lookups.render_answer(decision, payload.language_level)
-            return _direct_response(conversation_id, message, answer, trace)
+            route = "bypass" if config.FLOW == "v2" else None
+            return _direct_response(conversation_id, message, answer, trace, route=route)
+        if config.FLOW == "v2":
+            return _chat_v2(
+                conversation_id,
+                message,
+                decision,
+                accepted_turn_count,
+                verzet_offer,
+                payload.language_level,
+                today_date,
+                trace,
+            )
         if config.MISTRAL_API_KEY and config.MISTRAL_AGENT_ID:
             # #85: 202 + job-id; intake + Mistral-call draaien in een background task.
             # de verzet-agent kent het eerdere gesprek niet: nieuwe conversatie met de bypass-feiten
@@ -460,13 +639,9 @@ def create_app(
             )
             if verzet_offer:
                 context_lines.extend(lookups.verzet_offer_context(verzet_offer))
-            job_id = uuid.uuid4().hex
-            state["jobs"][job_id] = {
-                "status": "pending",
-                "phase": phases.PHASE_LEES,
-                "created_at": time.time(),
-            }
-            job_task = asyncio.create_task(
+            job_id = _new_job(phases.PHASE_LEES)
+            return _spawn_job(
+                job_id,
                 _run_chat_job(
                     job_id,
                     LookupTurn(conversation_id, accepted_turn_count, decision, verzet_offer),
@@ -476,14 +651,9 @@ def create_app(
                     today_date,
                     payload.language_level,
                     trace,
-                )
-            )
-            background_tasks.add(job_task)
-            job_task.add_done_callback(background_tasks.discard)
-            return JSONResponse(
-                {"job_id": job_id, "conversation_id": conversation_id},
-                status_code=202,
-                headers={"X-Trace-ID": trace.id},
+                ),
+                trace,
+                conversation_id,
             )
         # stub-mode: synchroon antwoord (handig voor offline development en tests)
         trace.record("route", route="stub", reason="mistral_not_configured")

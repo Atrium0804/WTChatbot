@@ -55,6 +55,17 @@ PROMPT_CACHE_KEY = os.environ.get("PROMPT_CACHE_KEY", "")
 DATABASE_PATH = os.environ.get("DATABASE_PATH", str(BASE_DIR / "data" / "wtchat.db"))
 LOCAL_DEBUG_TRACES = os.environ.get("LOCAL_DEBUG_TRACES", "").lower() in ("1", "true")
 
+# v2-cutover (ADR-0011, #167/#169): FLOW=v1 is de bestaande Mistral-platform-flow,
+# FLOW=v2 de eigen turn-loop met provider-adapter. Ongeldige waarde = hard falen.
+FLOW = os.environ.get("FLOW", "v1")
+if FLOW not in ("v1", "v2"):
+    raise ValueError(f"FLOW moet 'v1' of 'v2' zijn, niet {FLOW!r}")
+# Iteratieplafond van de v2-turn-loop: maximaal aantal chat()-calls per beurt
+# (inclusief tool-rondes), begrenst kosten en latency (#167 user story 26).
+TURN_MAX_ITERATIONS = int(os.environ.get("TURN_MAX_ITERATIONS", "5"))
+if TURN_MAX_ITERATIONS < 1:
+    raise ValueError(f"TURN_MAX_ITERATIONS moet >= 1 zijn, niet {TURN_MAX_ITERATIONS}")
+
 MAX_QUESTION_LENGTH = int(os.environ.get("MAX_QUESTION_LENGTH", "1000"))
 RATE_LIMIT_PER_HOUR = int(os.environ.get("RATE_LIMIT_PER_HOUR", "20"))
 RATE_WINDOW_SECONDS = 3600

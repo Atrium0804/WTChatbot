@@ -76,7 +76,7 @@ Het local → remote synchroniseren van `knowledge-documents/` met de bijbehoren
 Kern van ADR-0009: een kleine router-agent (`mistral-small-latest`) als voordeur, domeinexperts (knwu/regio/club/archief) op `mistral-large-latest`, direct expert→expert handoffs (geen return-handoff), geen aparte zoek-agents, en de app-side intake + deterministische bypass. Switchbaar via de active-pointer (`scripts/architectures/active`, #95).
 
 **Route**:
-De weg die een bericht door de app nimmt (#91): `bypass` (deterministische lookup, direct app-antwoord), `direct-<domein>` (direct-to-expert na intake met hoge confidence) of `router` (via de router-agent). Gelogd in `/chat/status` (`route`) en in de eval (`verwacht_route`, `per_route` in `last_run.json`).
+De weg die een bericht door de app nimmt (#91): `bypass` (deterministische lookup, direct app-antwoord), `direct-<domein>` (direct-to-expert na intake met hoge confidence) of `router` (via de router-agent). Gelogd in `/chat/status` (`route`) en in de eval (`verwacht_route`, `per_route` in `last_run.json`). In de v2-flow (#169) is de inhoudelijke route `agent` (de enkele agent via de turn-loop) en kan de 0-call pre-check bovendien `aanvulling` opleveren (aanvullingsvraag bij een onvolledige lookup).
 
 **Inhoudelijke route**:
 Elke route behalve de deterministische bypass: `direct-<domein>` of `router`. Een agent stelt het antwoord op. Tegenhanger van de bypass; welke van de twee het wordt, hangt af van de intake.
@@ -116,7 +116,22 @@ Eén kleine LLM-call per bericht (`mistral-small-latest` via de Chat Completions
 De app start een conversatie direct bij de domeinexpert (via `MISTRAL_AGENT_ID_KNWU`/`_REGIO`/`_CLUB`/`_ARCHIEF`) als de intake het domein met confidence ≥ drempel (`INTAKE_CONFIDENCE_THRESHOLD`, default 0,8) bepaalt — de router-call wordt zo bespaard.
 
 **Fase**:
-De zichtbare stap in de typing-indicator (#93): "Ik lees je vraag…", "Ik bereken de leeftijdscategorie…", "Ik doorzoek de KNWU-regelgeving…", "Ik doorzoek de regio-/clubdocumenten…", "Ik raadpleeg kenniscentrum.knwu.nl…", "Ik stel je antwoord op…". De background-job zet SSE-events (`stream: true`) om in `job["phase"]` (`app/web/phases.py`); de UI pollt `/chat/status`. Bij een deterministische bypass géén fase — het antwoord verschijnt direct.
+De zichtbare stap in de typing-indicator (#93): "Ik lees je vraag…", "Ik bereken de leeftijdscategorie…", "Ik doorzoek de KNWU-regelgeving…", "Ik doorzoek de regio-/clubdocumenten…", "Ik raadpleeg kenniscentrum.knwu.nl…", "Ik stel je antwoord op…". De background-job zet SSE-events (`stream: true`) om in `job["phase"]` (`app/web/phases.py`); de UI pollt `/chat/status`. Bij een deterministische bypass géén fase — het antwoord verschijnt direct. In de v2-flow (#169) zet de turn-loop de eigen events om in de fase (`app/chat/phases.py`); het GUI-mechanisme (polling op `/chat/status`) is ongewijzigd.
+
+**Turn-loop (v2)**:
+De app-zijdse gespreksloop in `app/chat/turn_loop.py` (ADR-0011, #169): roept de provider-neutrale `chat(system, turns, tools)` aan, consumeert de eigen events (`TextDelta`/`ToolCall`/`Done`/`Error`), voert tool-aanroepen zelf uit en stuurt de resultaten terug het gesprek in — begrensd door het iteratieplafond (`TURN_MAX_ITERATIONS`). Fasen worden aan deze eigen events ontleend, niet aan provider-SSE-events.
+
+**Pre-check (v2)**:
+De deterministische lookup als 0-call pre-check vóór de LLM-beurt in de v2-flow (#169): een complete lookup wordt direct beantwoord (bypass), een onvolledige lookup levert een aanvullingsvraag op, een niet-eligibel bericht gaat naar de turn-loop. De light-model intake wordt in de v2-flow niet meer aangeroepen.
+
+**Aanvullingsvraag**:
+Het 0-call antwoord van de pre-check bij een herkende onvolledige lookup (#169): de app vraagt het ontbrekende gegeven (doorgaans het geboortejaar) direct aan de gebruiker, in plaats van de intake te raadplegen. In v1 voltooide de intake die aanvulling.
+
+**FLOW (feature flag)**:
+Omgevingsvariabele `FLOW=v1|v2` voor de cutover naar v2 (ADR-0011, #167): `v1` is de bestaande Mistral-platform-flow, `v2` de eigen turn-loop met provider-adapter. Default `v1`; een ongeldige waarde is een configuratiefout (hard falen).
+
+**Fake provider (scripted adapter)**:
+`app/llm/fake.py`: een provider-adapter zonder netwerk die een script van events afspeelt. Maakt de v2-flow demoable met nep-antwoorden (#169) en de turn-loop testbaar zonder LLM-calls.
 
 **Active-pointer**:
 `scripts/architectures/active` — plat tekstbestand met de naam van de actieve architectuur-variant (`<naam>.json` in dezelfde map). Switchen = andere naam + redeploy; agent-namen blijven identiek, dus `.env`-ids blijven geldig (#95).

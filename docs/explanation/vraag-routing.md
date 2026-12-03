@@ -122,6 +122,8 @@ Voorbeelden uit `app/tests/test_intake.py` en `eval/evalset.yaml` (`verwacht_rou
 | `MISTRAL_AGENT_ID_KNWU/_REGIO/_CLUB/_ARCHIEF/_VERZET` | leeg | Zonder id start er voor dat domein nooit direct een expert-conversatie via de intake; `_VERZET` is de verzet-agent ([ADR-0010](../adr/0010-verzetadvies-verzet-agent-met-rekentool.md)). Een vraag om verzetadvies of aangenomen verzetaanbod zonder `_VERZET` faalt hard |
 | `MISTRAL_AGENT_ID` | leeg | Router-agent; zonder key + id draait de app in stub-mode |
 | `PROMPT_CACHE_KEY` | `wtchatbot-v1` | Prompt caching aan (gecachte input = 10% prijs) |
+| `FLOW` | `v1` | `v1` = bestaande Mistral-platform-flow; `v2` = eigen turn-loop met provider-adapter (ADR-0011, #169). Ongeldige waarde faalt hard bij het opstarten |
+| `TURN_MAX_ITERATIONS` | `5` | Iteratieplafond van de v2-turn-loop: maximaal aantal `chat()`-calls per beurt, inclusief tool-rondes (#169) |
 
 ## Afwegingen achter de huidige routing
 

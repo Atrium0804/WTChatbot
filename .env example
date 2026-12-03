@@ -13,3 +13,7 @@ MISTRAL_AGENT_ID_ARCHIEF=
 # PROMPT_CACHE_KEY=wtchatbot-v1
 
 RATE_LIMIT_PER_HOUR=
+
+# v2-cutover (ADR-0011, #167/#169): v1 = Mistral-platform-flow, v2 = eigen turn-loop
+# FLOW=v1
+# TURN_MAX_ITERATIONS=5

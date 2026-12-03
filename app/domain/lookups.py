@@ -1079,3 +1079,29 @@ def render_answer(ready: ReadyForBypass, language_level: str) -> str:
             "route NeedsInputForBypass and NotEligibleForBypass through intake.decide_route"
         )
     return _render_ready(ready.ready, language_level)
+
+
+def render_clarification(needs_input: NeedsInputForBypass) -> str:
+    """Aanvullingsvraag bij een onvolledige lookup, zonder intake (#169 v2-flow).
+
+    In de v2-flow is er geen light-model intake: de 0-call pre-check vraagt het
+    ontbrekende gegeven direct aan de gebruiker in plaats van het model te
+    raadplegen.
+    """
+    if not isinstance(needs_input, NeedsInputForBypass):
+        raise TypeError(
+            "render_clarification requires a NeedsInputForBypass decision; "
+            "answer ReadyForBypass with render_answer and route NotEligibleForBypass to the turn-loop"
+        )
+    evidence = needs_input.evidence
+    if evidence.explicit_birth_years:
+        years = " of ".join(str(year) for year in evidence.explicit_birth_years)
+        question = f"Gaat het om geboortejaar {years}?"
+    else:
+        question = "Van welk geboortejaar gaat het?"
+    return (
+        "Om je vraag te beantwoorden heb ik nog één gegeven nodig: "
+        f"**{question}**\n\n"
+        "Daarmee zoek ik de leeftijdscategorie, licentie en het maximaal "
+        "toegestane verzet direct op in de KNWU-regels."
+    )

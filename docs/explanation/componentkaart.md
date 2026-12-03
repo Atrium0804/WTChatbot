@@ -20,7 +20,7 @@ flowchart LR
     WEB --> FB[feedback/<br/>store, tracing, performance]
 ```
 
-`domain/`, `web/`, `feedback/` en `static/` zijn de daadwerkelijke packages (v2-1, #168). `chat/`, `llm/` en `knowledge/` zijn het v2-doel en bestaan nog niet — die komen per v2-ticket.
+`domain/`, `web/`, `feedback/` en `static/` zijn de daadwerkelijke packages (v2-1, #168). `chat/` (turn-loop, fasen, agent-prompt) en `llm/` (event-interface + fake adapter) bestaan sinds v2-2 (#169, tracer bullet met fake provider); `knowledge/` is het v2-doel en komt nog (v2-4, #171).
 
 ## Componenten
 
@@ -39,13 +39,13 @@ flowchart LR
 
 - **v1:** geen eigen module — gesprek wordt beheerd door Mistral (`conversation_id`); fasen (`phases.py`) mappen platform-SSE-events; `context.py` injecteert contextregels.
 - **v2:** wordt de kern: eigen turn-loop (system-prompt, turns, tools, max. iteraties), conversation-store (volledige turns in SQLite, 30-dagen purge — ADR-0011), fasen ontleend aan eigen events i.p.v. provider-events.
-- **v2-verdict: rebuild.**
+- **v2-verdict: rebuild.** Sinds #169 (tracer bullet) bestaan `turn_loop.py` (tool-loop + iteratieplafond), `phases.py` (fasen uit eigen events), `agent.py` + `prompts/agent-system.md` (placeholder-systeemprompt); de conversation-store volgt in v2-6 (#173).
 
 ### `app/llm/` — LLM-aansluiting
 
 - **v1:** `mistral_client.py` — dunne laag over de Conversations API (streaming, function-calls, handoff-semanticiek).
 - **v2:** neutrale event-interface `chat(system, turns, tools) -> Iterator[Event]` (`TextDelta`/`ToolCall`/`Done`/`Error`) met per provider een adapter (`mistral/` eerste, `anthropic/` ná de gate). Tool-loop in de app, niet in de adapter.
-- **v2-verdict: rebuild.**
+- **v2-verdict: rebuild.** Sinds #169 bestaat de provider-neutrale interface in `llm/events.py` plus de gescripte fake adapter (`llm/fake.py`, demo + testdubbel); de echte Mistral Chat Completions-adapter volgt in v2-3 (#170).
 
 ### `app/knowledge/` — kennis en retrieval
 

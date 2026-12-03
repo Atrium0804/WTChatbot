@@ -6,6 +6,10 @@
 #
 # intake: velden die de nep-intake teruggeeft; zonder `intake` geeft die een
 # neutraal resultaat (domein onbekend, confidence 0).
+#
+# flow: v2 (default v1) draait de regel met FLOW=v2: dan is de route van een
+# inhoudelijk bericht `agent` (turn-loop met fake adapter, #169) en zijn
+# `bypass`/`aanvulling` 0-call pre-checks (direct 200, geen intake-call).
 vandaag: 2026-11-09
 
 regels:
@@ -513,3 +517,17 @@ regels:
     herkomst: "#147 review: blijft verzetadvies na aanscherping"
     beurten:
       - {vraag: "Is mijn verzet met 46x12 te zwaar?", route: direct-verzet}
+
+  # --- #169 tracer bullet: v2-flow (flow: v2, FLOW=v2) ---
+  # In de v2-flow blijft de deterministische pre-check een 0-call pre-check:
+  # complete lookup = bypass (direct 200), onvolledige lookup = aanvulling
+  # (aanvullingsvraag, direct 200, geen intake-call); alles anders gaat naar
+  # de enkele agent via de turn-loop (route: agent).
+  - id: v2-tracer-bullet-pre-check-en-agent
+    herkomst: "#169"
+    flow: v2
+    beurten:
+      - {vraag: "In welke categorie rijdt een jongen uit 2015?", route: bypass}
+      - {vraag: "Welk verzet mag ik?", route: aanvulling}
+      - {vraag: "2015", route: bypass}
+      - {vraag: "Hoe zit het met de verzekering bij een NK?", route: agent}

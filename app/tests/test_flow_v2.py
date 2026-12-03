@@ -1,0 +1,198 @@
+"""HTTP-tests voor de v2-flow (#169): FLOW=v2 via de bestaande /chat-routes.
+
+Offline: de provider-adapter is de gescripte fake adapter (llm/fake.py).
+Toetst: 0-call pre-check (bypass + aanvullingsvraag), turn-loop via 202+status,
+fasen uit de eigen events, het foutpad en dat FLOW=v1 ongestoord blijft.
+"""
+
+import os
+import sys
+import tempfile
+import time
+from collections.abc import Iterator, Sequence
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+os.environ["DATABASE_PATH"] = str(Path(tempfile.mkdtemp()) / "import-time.db")
+os.environ["MISTRAL_API_KEY"] = ""
+os.environ["MISTRAL_AGENT_ID"] = ""
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from chat import phases as chat_phases  # noqa: E402
+from llm import events  # noqa: E402
+from llm import fake  # noqa: E402
+from web import config  # noqa: E402
+from web.main import create_app  # noqa: E402
+
+
+@pytest.fixture
+def open_clients() -> Iterator[list[TestClient]]:
+    """TestClients met één blijvende event loop; bij einde van de test sluiten.
+    Zonder context krijgt elk request een eigen loop, waardoor een background
+    chat-job kan stranden."""
+    opened: list[TestClient] = []
+    yield opened
+    while opened:
+        opened.pop().__exit__(None, None, None)
+
+
+def make_client(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    open_clients: list[TestClient],
+    chat_fn: events.ChatFn | None = None,
+    script: Sequence[Any] | None = None,
+    flow: str = "v2",
+) -> TestClient:
+    """TestClient met FLOW=flow. Standaard de demo-fake-adapter; geef `chat_fn`
+    of `script` (een scripted_chat-script) voor een eigen fake adapter."""
+    monkeypatch.setattr(config, "FLOW", flow)
+    if chat_fn is None and script is not None:
+        chat_fn = fake.scripted_chat(script)
+    app = create_app(db_path=str(tmp_path / "test.db"), v2_chat_fn=chat_fn)
+    client = TestClient(app)
+    client.__enter__()
+    open_clients.append(client)
+    return client
+
+
+def _poll(client: TestClient, job_id: str, timeout: float = 10.0) -> tuple[dict, list[str]]:
+    """Poll /chat/status tot done/error; geef (eindbody, observed fasen)."""
+    deadline = time.time() + timeout
+    seen: list[str] = []
+    while time.time() < deadline:
+        body = client.get(f"/chat/status/{job_id}").json()
+        if body.get("phase"):
+            if not seen or seen[-1] != body["phase"]:
+                seen.append(body["phase"])
+        if body["status"] in ("done", "error"):
+            return body, seen
+        time.sleep(0.01)
+    raise AssertionError(f"job {job_id} werd niet done binnen {timeout}s")
+
+
+def test_v2_bypass_is_0_call_direct_200(tmp_path, monkeypatch, open_clients):
+    calls = []
+
+    def spy(system: str, turns: Sequence[events.Turn], tools: Sequence[events.ToolSpec]) -> Iterator[events.Event]:
+        calls.append(1)
+        yield events.Done("mag niet gebeuren")
+
+    client = make_client(tmp_path, monkeypatch, open_clients, chat_fn=spy)
+    resp = client.post("/chat", json={"message": "In welke categorie rijdt een jongen uit 2015?", "client_id": "c"})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["route"] == "bypass"
+    assert "Categorie" in body["answer"]
+    assert calls == []  # pre-check = 0 LLM-calls
+
+
+def test_v2_aanvullingsvraag_zonder_intake_call(tmp_path, monkeypatch, open_clients):
+    client = make_client(tmp_path, monkeypatch, open_clients)
+    resp = client.post("/chat", json={"message": "Welk verzet mag ik?", "client_id": "c"})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["route"] == "aanvulling"
+    assert "geboortejaar" in body["answer"]
+    # de follow-up voltooit de lookup als 0-call bypass (zelfde gesprek)
+    resp2 = client.post(
+        "/chat",
+        json={"message": "2015", "client_id": "c", "conversation_id": body["conversation_id"]},
+    )
+    assert resp2.status_code == 200
+    assert resp2.json()["route"] == "bypass"
+    assert "Categorie" in resp2.json()["answer"]
+
+
+def test_v2_inhoudelijke_vraag_draait_turn_loop_met_fake_adapter(tmp_path, monkeypatch, open_clients):
+    client = make_client(tmp_path, monkeypatch, open_clients)  # demo_adapter
+    resp = client.post("/chat", json={"message": "Hoe zit het met de verzekering?", "client_id": "c"})
+    assert resp.status_code == 202
+    body, _seen = _poll(client, resp.json()["job_id"])
+    assert body["status"] == "done"
+    assert body["route"] == "agent"
+    assert "FAKE v2-adapter" in body["answer"]
+    assert body["phase"] == chat_phases.PHASE_KLAAR
+    # tussentijdse fasen uit de eigen events dekt de langzame-adapter-test hieronder
+
+
+def test_v2_fasen_volgen_tool_en_tekst_events(tmp_path, monkeypatch, open_clients):
+    def slow_chat(system: str, turns: Sequence[events.Turn], tools: Sequence[events.ToolSpec]) -> Iterator[events.Event]:
+        if len(turns) == 1:
+            yield events.ToolCall("call-1", "bereken_verzet", "{}")
+            time.sleep(0.3)  # laat de poll de tool-fase zien
+        else:
+            yield events.TextDelta("Het verzet is doorgerekend.")
+            time.sleep(0.3)
+            yield events.Done()
+
+    client = make_client(tmp_path, monkeypatch, open_clients, chat_fn=slow_chat)
+
+    resp = client.post("/chat", json={"message": "verzet van mijn fiets", "client_id": "c"})
+    assert resp.status_code == 202
+    body, seen = _poll(client, resp.json()["job_id"])
+    assert body["status"] == "done"
+    assert body["route"] == "agent"
+    assert chat_phases.PHASE_VERZET in seen
+    assert chat_phases.PHASE_OPSTELLEN in seen
+    assert seen[-1] == chat_phases.PHASE_KLAAR
+
+
+def test_v2_foutpad_geeft_nette_foutmelding(tmp_path, monkeypatch, open_clients):
+    script = [[events.Error("de provider is onbereikbaar")]]
+    client = make_client(tmp_path, monkeypatch, open_clients, script=script)
+    resp = client.post("/chat", json={"message": "hoe zit het met X?", "client_id": "c"})
+    assert resp.status_code == 202
+    body, seen = _poll(client, resp.json()["job_id"])
+    assert body["status"] == "error"
+    assert body["phase"] == chat_phases.PHASE_FOUT
+    assert "Er ging iets mis" in body["error"]
+    assert "onbereikbaar" in body["error"]
+    assert seen[-1] == chat_phases.PHASE_FOUT
+
+
+def test_v2_gestrande_beurt_geeft_foutmelding(tmp_path, monkeypatch, open_clients):
+    def gestrand(system: str, turns: Sequence[events.Turn], tools: Sequence[events.ToolSpec]) -> Iterator[events.Event]:
+        yield events.TextDelta("half antwoord…")
+        raise ConnectionError("stream weg")
+
+    client = make_client(tmp_path, monkeypatch, open_clients, chat_fn=gestrand)
+
+    resp = client.post("/chat", json={"message": "vraag", "client_id": "c"})
+    body, _ = _poll(client, resp.json()["job_id"])
+    assert body["status"] == "error"
+    assert "Er ging iets mis" in body["error"]
+    assert "stream strandde" in body["error"]
+
+
+def test_v2_iteratieplafond_in_de_chat(tmp_path, monkeypatch, open_clients):
+    script = [[events.ToolCall(f"c{i}", "bereken_verzet", "{}")] for i in range(10)]
+    client = make_client(tmp_path, monkeypatch, open_clients, script=script)
+    monkeypatch.setattr(config, "TURN_MAX_ITERATIONS", 2)
+    resp = client.post("/chat", json={"message": "blijf tools aanroepen", "client_id": "c"})
+    body, _ = _poll(client, resp.json()["job_id"])
+    assert body["status"] == "error"
+    assert "iteratieplafond" in body["error"]
+
+
+def test_v1_flow_blijft_ongestoord(tmp_path, monkeypatch, open_clients):
+    # FLOW=v1 (default): zonder Mistral-config = stub-mode, direct 200 zonder job
+    # en zonder v2-adapter; de v2-branch wordt niet genomen.
+    client = make_client(tmp_path, monkeypatch, open_clients, flow="v1")
+    resp = client.post("/chat", json={"message": "Hoe zit het met de verzekering?", "client_id": "c"})
+    assert resp.status_code == 200
+    assert "STUB" in resp.json()["answer"]
+    assert "route" not in resp.json()  # v1-200 heeft geen route-veld
+
+
+def test_v1_bypass_heeft_geen_route_veld(tmp_path, monkeypatch, open_clients):
+    client = make_client(tmp_path, monkeypatch, open_clients, flow="v1")
+    resp = client.post("/chat", json={"message": "In welke categorie rijdt een jongen uit 2015?", "client_id": "c"})
+    assert resp.status_code == 200
+    assert "route" not in resp.json()
+    assert "Categorie" in resp.json()["answer"]

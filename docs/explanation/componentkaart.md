@@ -20,7 +20,7 @@ flowchart LR
     WEB --> FB[feedback/<br/>store, tracing, performance]
 ```
 
-`domain/`, `web/`, `feedback/` en `static/` zijn de daadwerkelijke packages (v2-1, #168). `chat/` (turn-loop, fasen, agent-prompt) en `llm/` (event-interface + fake adapter) bestaan sinds v2-2 (#169, tracer bullet met fake provider); `knowledge/` is het v2-doel en komt nog (v2-4, #171).
+`domain/`, `web/`, `feedback/` en `static/` zijn de daadwerkelijke packages (v2-1, #168). `chat/` (turn-loop, fasen, agent-prompt) en `llm/` (event-interface + fake adapter) bestaan sinds v2-2 (#169, tracer bullet met fake provider); `knowledge/` (FTS5-index + per-corpus zoekfunctie) sinds v2-4 (#171).
 
 ## Componenten
 
@@ -50,7 +50,7 @@ flowchart LR
 ### `app/knowledge/` — kennis en retrieval
 
 - **v1:** geen app-module — retrieval woont in Mistral-libraries, gevoed door `scripts/sync_libraries.py` uit `knowledge-documents/`.
-- **v2:** corpus blijft `knowledge-documents/` (pipeline ongewijzigd); retrieval wordtapp-zijds SQLite **FTS5**; embeddings alleen als de eval-set aantoont dat FTS tekortschiet(ADR-0011).
+- **v2:** corpus blijft `knowledge-documents/` (pipeline ongewijzigd); retrieval is app-zijdig SQLite **FTS5** (`index.py` bouwt de index, `search.py` biedt per-corpus zoekfuncties `zoek_knwu`/`zoek_regio`/`zoek_club`/`zoek_archief`); embeddings alleen als de eval-set aantoont dat FTS tekortschiet (ADR-0011). Sinds v2-4 (#171).
 - **v2-verdict: rebuild** (nieuw).
 
 ### `app/feedback/` — logging en tracking

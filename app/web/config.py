@@ -107,6 +107,12 @@ CONVERSATION_RETENTION_DAYS = int(os.environ.get("CONVERSATION_RETENTION_DAYS", 
 if CONVERSATION_RETENTION_DAYS < 1:
     raise ValueError(f"CONVERSATION_RETENTION_DAYS moet >= 1 zijn, niet {CONVERSATION_RETENTION_DAYS}")
 
+# Retentie mag niet afhangen van feedback-POST's: de purge-lus draait naast de
+# purge bij opstarten en bij elke feedback-POST ook periodiek, voor beide stores.
+PURGE_INTERVAL_SECONDS = int(os.environ.get("PURGE_INTERVAL_SECONDS", "3600"))
+if PURGE_INTERVAL_SECONDS < 1:
+    raise ValueError(f"PURGE_INTERVAL_SECONDS moet >= 1 zijn, niet {PURGE_INTERVAL_SECONDS}")
+
 # Iframe-embed is post-MVP: 'self' volstaat. Post-MVP verbreden naar de
 # clubsite-origin (frame-ancestors 'self' https://wtcwoerden.nl ...) en geen
 # X-Frame-Options sturen — zie issue #14.

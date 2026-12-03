@@ -44,6 +44,7 @@ Het `web`-package is de HTTP-laag van de app: FastAPI-proxy die `/chat`, `/chat/
 | `RATE_LIMIT_PER_HOUR` | `20` | rate limiter per `client_id` |
 | `FEEDBACK_RETENTION_DAYS` | `30` | retentie/purge van feedback |
 | `CONVERSATION_RETENTION_DAYS` | `2` | retentie/purge van de conversation-store, op gespreksniveau (#173); korter dan de feedback-retentie |
+| `PURGE_INTERVAL_SECONDS` | `3600` | interval van de periodieke purge-lus (beide stores) |
 
 Zie `.env example` in de repo-root voor de volledige lijst.
 
@@ -62,7 +63,7 @@ flowchart LR
 ```
 
 1. **Pre-check (0 LLM-calls)** — `lookups.recognize_turn` herkent de beurt: complete lookup → direct `bypass`-antwoord (200, in v2 met `route: "bypass"`); onvolledige lookup → `aanvulling` (200); anders 202 + job.
-2. **Background job** — `_run_chat_job_v2` draait `turn_loop.run_turn` off-loop met de sturende systeemprompt (`chat/agent.py` + taalniveau-contextregel), de tools (`chat/tools.tool_specs()`) en `chat_tools.execute_tool` als executor (FTS5-index via `KNOWLEDGE_DB_PATH`, `bereken_verzet` via `domain/verzet_tool.py`). De eerdere beurten van het gesprek komen uit de conversation-store (`chat/conversation_store.py`, #173): elke geslaagde beurt — inclusief directe 200-beurten zoals bypass en aanvullingsvraag — wordt daar opgeslagen en vóór de beurt meegegeven als `UserTurn`/`AssistantTurn`, zodat vervolgvragen context behouden — ook na herstart van de app — zonder enige platformconversatie-id. De purge draait op dezelfde cadans als de feedback-retentie (opstarten + elke feedback-POST). Tool-aanroepen worden getraceerd als `function_call` (alleen toolnaam + status + content-vrije trace-velden, #149).
+2. **Background job** — `_run_chat_job_v2` draait `turn_loop.run_turn` off-loop met de sturende systeemprompt (`chat/agent.py` + taalniveau-contextregel), de tools (`chat/tools.tool_specs()`) en `chat_tools.execute_tool` als executor (FTS5-index via `KNOWLEDGE_DB_PATH`, `bereken_verzet` via `domain/verzet_tool.py`). De eerdere beurten van het gesprek komen uit de conversation-store (`chat/conversation_store.py`, #173): elke geslaagde beurt — inclusief directe 200-beurten zoals bypass en aanvullingsvraag — wordt daar opgeslagen en vóór de beurt meegegeven als `UserTurn`/`AssistantTurn`, zodat vervolgvragen context behouden — ook na herstart van de app — zonder enige platformconversatie-id. De purge draait op dezelfde cadans als de feedback-retentie (opstarten + elke feedback-POST) én periodiek via de purge-lus in de lifespan van de app (`PURGE_INTERVAL_SECONDS`, default 1 uur, voor beide stores). Tool-aanroepen worden getraceerd als `function_call` (alleen toolnaam + status + content-vrije trace-velden, #149).
 3. **Fasen** — de events van de turn-loop gaan via `chat/phases.py` naar `job["phase"]`; `/chat/status` leest ze zoals in v1. Een gefaalde beurt eindigt in `status: "error"` met een nette foutmelding.
 
 De v1-flow (`FLOW=v1`) draait ongestoord door hetzelfde bestand: intake + Mistral-agents + handoffs, met `web/function_calls.py` als function-call-lus (gedeelde tool-uitvoering in `domain/verzet_tool.py`).

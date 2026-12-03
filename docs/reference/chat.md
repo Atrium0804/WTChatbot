@@ -50,7 +50,7 @@ Het `chat`-package is het v2-gesprekcomponent uit de componentkaart: de app-zijd
 | `turns` | `(db_path, conversation_id) -> list[dict]` | De beurten van een conversatie als `{question, answer}`, oudste eerst |
 | `purge_old` | `(db_path, retention_days) -> int` | Verwijder gesprekken waarvan de laatste beurt ouder is dan de retentie; geef het aantal verwijderde beurten terug |
 
-De store deelt de SQLite-database van de feedback-store (`DATABASE_PATH`) en volgt hetzelfde patroon (opslag, purge, geen content in traces): antwoorden worden bij opslag gekapt op `FEEDBACK_MAX_TEXT_LENGTH` (2000 tekens), de purge is op **gespreksniveau** en draait op dezelfde cadans — bij het opstarten én bij elke feedback-POST — zodat een langlopend proces de retentie blijft afdwingen. Een actief gesprek behoudt zijn eerdere beurten; een gesprek met geen enkele beurt binnen de retentie verdwijnt geheel. `save_turn` herstelt zichzelf van een gelijktijdige insert op hetzelfde gesprek (retry op de UNIQUE-wedstrijd om `seq`).
+De store deelt de SQLite-database van de feedback-store (`DATABASE_PATH`) en volgt hetzelfde patroon (opslag, purge, geen content in traces): antwoorden worden bij opslag gekapt op `FEEDBACK_MAX_TEXT_LENGTH` (2000 tekens), de purge is op **gespreksniveau** en draait op dezelfde cadans — bij het opstarten, bij elke feedback-POST én periodiek via de purge-lus (`PURGE_INTERVAL_SECONDS`, default 1 uur) — zodat een langlopend proces de retentie blijft afdwingen. Een actief gesprek behoudt zijn eerdere beurten; een gesprek met geen enkele beurt binnen de retentie verdwijnt geheel. `save_turn` herstelt zichzelf van een gelijktijdige insert op hetzelfde gesprek (retry op de UNIQUE-wedstrijd om `seq`).
 
 ## Hoe het werkt
 

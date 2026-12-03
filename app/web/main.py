@@ -25,11 +25,13 @@ Run:  uvicorn web.main:app --host 0.0.0.0 --port 8000   (vanuit app/)
 """
 
 import asyncio
+import logging
 import re
 import time
 import uuid
 from collections import deque
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import date
 from typing import Optional
@@ -61,6 +63,8 @@ from llm import fake as llm_fake
 from llm.mistral import adapter as llm_mistral
 
 STATIC_DIR = config.BASE_DIR / "static"
+
+logger = logging.getLogger("uvicorn.error")
 
 
 class ChatRequest(BaseModel):
@@ -152,7 +156,28 @@ def create_app(
     if config.MISTRAL_AGENT_ID:
         agent_names[config.MISTRAL_AGENT_ID] = "router-agent"
 
-    app = FastAPI(title="WTChatbot")
+    async def _periodic_purge() -> None:
+        """Purge beide stores periodiek: opstarten + feedback-POST dekken de
+        retentie alleen bij een druk gespreksritme; de lus garandeert dat oude
+        feedback én oude gesprekken verdwijnen, ook in rust."""
+        while True:
+            await asyncio.sleep(config.PURGE_INTERVAL_SECONDS)
+            try:
+                store.purge_old(db, config.FEEDBACK_RETENTION_DAYS)
+                if config.FLOW == "v2":
+                    conversation_store.purge_old(db, config.CONVERSATION_RETENTION_DAYS)
+                logger.info("periodieke purge gedraaid")
+            except Exception as exc:
+                # huishoudwerk: een faalende run mag de app niet neerhalen
+                logger.warning("periodieke purge faalde: %s", exc)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        purge_task = asyncio.create_task(_periodic_purge())
+        yield
+        purge_task.cancel()
+
+    app = FastAPI(title="WTChatbot", lifespan=lifespan)
     # In-memory state: conversaties, feedbackgeschiedenis per conversatie (rolling
     # window van de laatste FEEDBACK_HISTORY_TURNS turns, voor feedback-koppeling),
     # rate-limit buckets.
@@ -187,7 +212,8 @@ def create_app(
     if config.FLOW == "v2":
         knowledge_index.ensure_index(knowledge_db, config.KNOWLEDGE_CORPUS_ROOT)
         # v2-6 (#173): conversation-store voor de volledige gesprekshistorie,
-        # zelfde DB en purge-patroon als de feedback-store (30-dagen-retentie).
+        # zelfde DB en purge-patroon als de feedback-store (retentie:
+        # CONVERSATION_RETENTION_DAYS, default 2 dagen).
         conversation_store.init_db(db)
         conversation_store.purge_old(db, config.CONVERSATION_RETENTION_DAYS)
 

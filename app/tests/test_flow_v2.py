@@ -389,6 +389,29 @@ def test_v2_purge_bij_feedback_post_verwijdert_oude_gesprekken(tmp_path, monkeyp
     assert cstore.turns(db, "oud") == []
 
 
+def test_v2_periodieke_purge_verwijdert_oude_gesprekken_zonder_feedback(tmp_path, monkeypatch, open_clients):
+    """#173: de retentie mag niet afhangen van feedback-POST's — de purge-lus
+    draait periodiek (PURGE_INTERVAL_SECONDS), ook als niemand feedback geeft."""
+    from chat import conversation_store as cstore
+    from datetime import datetime, timedelta, timezone
+    import sqlite3 as s3
+
+    monkeypatch.setattr(config, "PURGE_INTERVAL_SECONDS", 0.1)
+    client = make_client(tmp_path, monkeypatch, open_clients)
+    db = str(tmp_path / "test.db")
+    old = (datetime.now(timezone.utc) - timedelta(days=3)).isoformat()
+    with s3.connect(db) as conn:
+        conn.execute(
+            "INSERT INTO conversation_turns (conversation_id, seq, question, answer, timestamp)"
+            " VALUES ('oud', 1, 'oude vraag', 'oud antwoord', ?)",
+            (old,),
+        )
+    deadline = time.time() + 5
+    while time.time() < deadline and cstore.turns(db, "oud"):
+        time.sleep(0.05)
+    assert cstore.turns(db, "oud") == []
+
+
 def test_v2_opgeslagen_antwoord_is_gekapd_op_2000_tekens(tmp_path, monkeypatch, open_clients):
     """#173: zelfde tekstlimiet als de feedbackgeschiedenis (FEEDBACK_MAX_TEXT_LENGTH)."""
     from chat import conversation_store as cstore

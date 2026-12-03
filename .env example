@@ -32,3 +32,6 @@ RATE_LIMIT_PER_HOUR=
 # v2 conversation-store (v2-6, #173): volledige beurten in de eigen SQLite; purge
 # op gespreksniveau (2 dagen, korter dan de feedback-retentie)
 # CONVERSATION_RETENTION_DAYS=2
+
+# Periodieke purge-lus voor beide stores (seconden)
+# PURGE_INTERVAL_SECONDS=3600

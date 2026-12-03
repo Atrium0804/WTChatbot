@@ -7,8 +7,9 @@ Privacy (zelfde afspraak als de feedback-store): retentie van
 CONVERSATION_RETENTION_DAYS (standaard 2 dagen — korter dan de 30 dagen van de
 feedback-store, want een gesprek leeft maar één browsersessie), daarna purge —
 op gespreksniveau, zodat een actief gesprek zijn eerdere beurten behoudt. De
-purge draait op dezelfde cadans als de feedback-retentie: bij het opstarten en
-bij elke feedback-POST. Content-vrije tracing (feedback/tracing.py) raakt deze
+purge draait op dezelfde cadans als de feedback-retentie: bij het opstarten,
+bij elke feedback-POST en periodiek via de purge-lus (PURGE_INTERVAL_SECONDS).
+Content-vrije tracing (feedback/tracing.py) raakt deze
 store niet: de traces van de v2-flow bevatten geen vraag- of antwoordtekst (#149).
 """
 

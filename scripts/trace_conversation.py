@@ -32,7 +32,8 @@ sys.path.insert(0, str(REPO_ROOT / "app"))
 
 from web import context  # noqa: E402  (app-module, pas na sys.path)
 
-API_BASE = "https://api.mistral.ai/v1"
+# EU-endpoint gepind (zelfde default als app/web/config.py): data blijft in de EU
+API_BASE = os.environ.get("MISTRAL_API_BASE", "https://api.eu.mistral.ai/v1")
 TIMEOUT = 30
 MAX_LIST_PAGES = 10
 QUESTION_PREVIEW = 100

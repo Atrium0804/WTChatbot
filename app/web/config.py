@@ -20,12 +20,14 @@ load_dotenv()
 
 MISTRAL_API_KEY = os.environ.get("MISTRAL_API_KEY", "")
 MISTRAL_AGENT_ID = os.environ.get("MISTRAL_AGENT_ID", "")
+# Mistral API-endpoints: gepind op de EU-endpoint (api.eu.mistral.ai), zodat
+# prompts en antwoorden de EU niet verlaten (AVG). Override kan via env.
 MISTRAL_CONVERSATIONS_URL = os.environ.get(
-    "MISTRAL_CONVERSATIONS_URL", "https://api.mistral.ai/v1/conversations"
+    "MISTRAL_CONVERSATIONS_URL", "https://api.eu.mistral.ai/v1/conversations"
 )
 # Chat Completions API voor de light-model intake (#91)
 MISTRAL_CHAT_COMPLETIONS_URL = os.environ.get(
-    "MISTRAL_CHAT_COMPLETIONS_URL", "https://api.mistral.ai/v1/chat/completions"
+    "MISTRAL_CHAT_COMPLETIONS_URL", "https://api.eu.mistral.ai/v1/chat/completions"
 )
 
 # Expert-agent-ids voor direct-to-expert (#88/#91); leeg = niet

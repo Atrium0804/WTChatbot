@@ -63,6 +63,8 @@ Environment (uit .env in de repo-root; de file wint van shellvariabelen):
 - MISTRAL_AGENT_ID_KNWU / MISTRAL_AGENT_ID_REGIO / MISTRAL_AGENT_ID_CLUB
   (agent per categorie; fallback: MISTRAL_AGENT_ID)
 - MISTRAL_AGENT_ID_VERZET       (verzet-agent voor route direct-verzet, #152)
+- MISTRAL_CONVERSATIONS_URL / MISTRAL_CHAT_COMPLETIONS_URL (optioneel; default
+  gepind op de EU-endpoint https://api.eu.mistral.ai/v1/..., net als app/web/config.py)
 
 Afhankelijkheden: pip install requests pyyaml python-dotenv
 """
@@ -98,9 +100,11 @@ from chat import turn_loop  # noqa: E402  (#175 v2: app-zijde turn-loop)
 from knowledge import index as knowledge_index  # noqa: E402  (#175 v2: FTS5-index)
 from llm import events as llm_events  # noqa: E402  (#175 v2: provider-neutrale events)
 
-API_URL = "https://api.mistral.ai/v1/conversations"
+# Mistral API-endpoints: gepind op de EU-endpoint (api.eu.mistral.ai), zoals in
+# app/web/config.py — prompts/antwoorden blijven zo in de EU (AVG).
+API_URL = os.environ.get("MISTRAL_CONVERSATIONS_URL", "https://api.eu.mistral.ai/v1/conversations")
 CHAT_COMPLETIONS_URL = os.environ.get(
-    "MISTRAL_CHAT_COMPLETIONS_URL", "https://api.mistral.ai/v1/chat/completions"
+    "MISTRAL_CHAT_COMPLETIONS_URL", "https://api.eu.mistral.ai/v1/chat/completions"
 )
 INTAKE_MODEL = os.environ.get("MISTRAL_INTAKE_MODEL", "mistral-small-latest")
 INTAKE_CONFIDENCE_THRESHOLD = float(os.environ.get("INTAKE_CONFIDENCE_THRESHOLD", "0.8"))

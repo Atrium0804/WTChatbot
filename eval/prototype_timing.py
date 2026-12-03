@@ -34,7 +34,7 @@ PROTOTYPE_IDS = sys.argv[1:] or ["knwu-actuele-versie-titel20", "knwu-categorie-
 KNWU_DIR = EVAL_DIR.parent / "knowledge-documents" / "knwu"
 SMALL_MODEL = os.environ.get("PROTOTYPE_SMALL_MODEL", "mistral-small-latest")
 CHAT_URL = os.environ.get(
-    "MISTRAL_CHAT_COMPLETIONS_URL", "https://api.mistral.ai/v1/chat/completions"
+    "MISTRAL_CHAT_COMPLETIONS_URL", "https://api.eu.mistral.ai/v1/chat/completions"
 )
 TOP_K = 5
 

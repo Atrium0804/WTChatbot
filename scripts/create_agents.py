@@ -344,7 +344,11 @@ def main() -> int:
     if not api_key:
         print("error: MISTRAL_API_KEY is not set; check .env", file=sys.stderr)
         return 2
-    client = Mistral(api_key=api_key)
+    # EU-endpoint gepind (zelfde default als app/web/config.py): data blijft in de EU
+    client = Mistral(
+        api_key=api_key,
+        server_url=os.environ.get("MISTRAL_SDK_SERVER_URL", "https://api.eu.mistral.ai"),
+    )
     config_path = args.config or default_config_path()
     config = load_config(config_path)
     report: AgentReport = {"created": [], "updated": [], "errors": [], "agent_ids": {}}

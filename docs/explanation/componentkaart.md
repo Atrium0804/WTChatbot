@@ -50,7 +50,7 @@ flowchart LR
 ### `app/knowledge/` — kennis en retrieval
 
 - **v1:** geen app-module — retrieval woont in Mistral-libraries, gevoed door `scripts/sync_libraries.py` uit `knowledge-documents/`.
-- **v2:** corpus blijft `knowledge-documents/` (pipeline ongewijzigd); retrieval is app-zijdig SQLite **FTS5** (`index.py` bouwt de index, `search.py` biedt per-corpus zoekfuncties `zoek_knwu`/`zoek_regio`/`zoek_club`/`zoek_archief`); embeddings alleen als de eval-set aantoont dat FTS tekortschiet (ADR-0011). Sinds v2-4 (#171).
+- **v2:** corpus blijft `knowledge-documents/` (pipeline ongewijzigd); retrieval is app-zijdig SQLite **FTS5** (`index.py` bouwt de index, `search.py` biedt per-corpus zoekfuncties `zoek_knwu`/`zoek_regio`/`zoek_club`/`zoek_archief`); embeddings alleen als de eval-set aantoont dat FTS tekortschiet (ADR-0011). Sinds v2-4 (#171). Details: [reference/knowledge.md](../reference/knowledge.md).
 - **v2-verdict: rebuild** (nieuw).
 
 ### `app/feedback/` — logging en tracking

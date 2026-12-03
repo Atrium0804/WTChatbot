@@ -6,3 +6,4 @@ Exacte, opzoekbare details: tools, configuratie, environment variables, eval-set
 - [Categorieoverzicht](categorieoverzicht.md) — invoer, beslissingen, seizoensregels, lookup-toestand, verzetdata en antwoordvorm van de gecombineerde bypass
 - [Verzetadvies](verzetadvies.md) — routes, herkenning, verzetaanbod, rekentool `bereken_verzet` (invoergrenzen, formules, voorstellen) en configuratie (ADR-0010)
 - [Libraries-sync](libraries-sync.md) — CLI, config-schema, sync-regels en exit-codes van `scripts/sync_libraries.py` en het read-only workspace-overzicht `scripts/list_libraries.py`
+- [Knowledge](knowledge.md) — publieke interface, interne werking en tests van het `app/knowledge/`-package (FTS5-retrieval over het eigen corpus, v2-4 #171)

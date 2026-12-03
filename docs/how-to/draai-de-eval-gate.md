@@ -25,6 +25,17 @@ schema van de set staat in [eval-set (reference)](../reference/eval-set.md).
 
    Per vraag print de runner `[OK]`/`[FAIL]` met route, duur in ms en aantal LLM-calls.
 
+   **Snelle vergelijking** (bijv. v1 vs v2, #175) zonder de hele set te draaien —
+   draai alleen een benoemde selectie, bv. `snel` (5 vragen met een stabiele
+   doorlooptijd van 1-2 min, zie [eval-set reference](../reference/eval-set.md)):
+
+   ```powershell
+   .\.venv\Scripts\python eval/run_eval.py --selectie snel
+   ```
+
+   De gate-uitslag is bij een selectie informatief; de vergelijking zit in de
+   duurkolommen (`duur_ms` per vraag, `per_route` in `last_run.json`).
+
 3. **Lees het resultaat** in `eval/last_run.json` (volledig per-vraag resultaat inclusief
    het echte antwoord, handig voor review).
 

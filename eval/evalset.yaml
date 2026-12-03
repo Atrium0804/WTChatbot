@@ -2,6 +2,9 @@
 # re-run na elke library-update). Spec: docs/reference/eval-set.md.
 # Wayfinder-ticket #13 (map #2).
 #
+# Top-level: `peildatum`, `selecties` (benoemde subsets van ids voor een
+# snelle run, draai met `run_eval.py --selectie <naam>`) en de lijst `evalset`.
+#
 # Schema per entry:
 #   id:                unieke code (bijv. regio-nk-kwalificatie)
 #   categorie:         knwu | regio | club
@@ -80,6 +83,25 @@
 # seizoensafhankelijke categorieën niet vals falen. Werk hem alleen bij samen
 # met de verwachte antwoorden (bv. bij een seizoenwissel).
 peildatum: 2026-11-09
+
+# Benoemde selecties: subsets van entry-ids voor een snelle vergelijking zonder
+# de hele set te draaien (bv. v1 vs v2 op dezelfde vragen, #175). Draai met:
+#   python eval/run_eval.py --selectie <naam>
+#
+# `snel`: de 5 vragen met een stabiele doorlooptijd van 1-2 minuten in de laatste
+# volledige run (eval - Mistral large high.md, gecrosscheckt tegen
+# eval/last_run.json). De uitschieters daarboven (>2 min, bv. 6m43) zijn
+# connection-/rate-limit-artefacten, geen echte modeltijd; bypass-vragen (0 ms)
+# zitten er evenmin in — die hebben geen zin in een timingvergelijking. Alle 5
+# gaan via een LLM-route (direct-knwu x2, direct-regio x2, direct-club x1) en
+# dekken de drie categorieën.
+selecties:
+  snel:
+    - knwu-actuele-versie-titel20   # 1m49 in de md, 2m02 in last_run.json
+    - knwu-inschrijfgeld-jeugd      # 1m32 in de md
+    - regio-hvh-kalender-2026       # 1m09 in de md, 2m07 in last_run.json
+    - regio-techniekwedstrijden-2026 # 1m20 in de md, 1m40 in last_run.json
+    - club-vertrouwenspersoon       # 1m21 in de md, 1m22 in last_run.json
 
 evalset:
   # --- KNWU ---

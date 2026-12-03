@@ -9,6 +9,7 @@ Bovenaan `evalset.yaml`, naast de lijst `evalset`:
 | Veld | Type | Verplicht | Betekenis |
 | --- | --- | --- | --- |
 | `peildatum` | datum (`JJJJ-MM-DD`) | ja | De datum waarop de verwachte antwoorden kloppen. De runner (`load_peildatum` in `run_eval.py`) en de offline tests (`tests/test_run_eval.py`) rekenen hiermee in plaats van met de rundatum; `PeildatumTests` faalt als de runner een andere datum gebruikt. Ontbreekt het veld, dan stopt de runner met een `ValueError` |
+| `selecties` | map: naam → lijst van `id`s | nee | Benoemde subsets van de set voor een snelle run zonder de hele gate te draaien (#175). `snel` = 5 vragen met een stabiele doorlooptijd van 1-2 min, gekozen uit de laatste volledige run (`eval - Mistral large high.md`) gecrosscheckt tegen `eval/last_run.json`; de uitschieters >2 min zijn connection-/rate-limit-artefacten, en bypass-vragen (0 ms) ontbreken omdat ze niets zeggen over de doorlooptijd. Draai met `python eval/run_eval.py --selectie <naam>`; de runner valideert dat naam en alle ids bestaan (`RuntimeError` anders) en zet `"selectie": "<naam>"` in de summary van `last_run.json` |
 
 Per entry in `evalset`:
 
@@ -93,8 +94,11 @@ De runner spiegelt de route-beslissing van de app per vraag (`plan_entry` in `ru
 De runner streamt (`stream: true`), net als de app. De timeout (180 s, bij `type: websearch` 300 s) geldt daarom tussen twee stream-events, niet voor de hele run: een lange run met websearch en handoffs faalt alleen als de stream stilvalt. Een fout die Mistral midden in de stream meldt (`conversation.response.error`) telt als netwerkfout en start de conversation opnieuw, binnen het aantal pogingen.
 
 ```bash
-python eval/run_eval.py
+python eval/run_eval.py                    # hele set (de gate)
+python eval/run_eval.py --selectie snel    # alleen de 5 vragen van selectie 'snel' (#175)
 ```
+
+Met `--selectie <naam>` draait de runner alleen de vragen van die benoemde selectie uit `evalset.yaml`, in evalset-volgorde — handig voor een snelle vergelijking (bv. v1 vs v2 op dezelfde vragen met dezelfde duurmeting). De gate (≥ 90%) is alleen betekenisvol op de volledige set; bij een selectie is de exit-code en `gate_gehaald` in `last_run.json` informatief. De timingkolommen (`duur_ms` per vraag, `per_route.gemiddelde_duur_ms`) blijven gewoon vergelijkbaar.
 
 | Variabele (uit `.env` in de repo-root) | Betekenis |
 | --- | --- |

@@ -1176,3 +1176,103 @@ class PeildatumTests(unittest.TestCase):
             path.write_text("evalset: []\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "peildatum"):
                 run_eval.load_peildatum(path)
+
+
+class SelectieTests(unittest.TestCase):
+    """#175: benoemde selecties in evalset.yaml + --selectie in de runner,
+    voor een snelle vergelijking (bv. v1 vs v2) zonder de hele set te draaien."""
+
+    def setUp(self) -> None:
+        self.entries = run_eval.load_evalset(EVALSET)
+        self.selecties = run_eval.load_selecties(EVALSET)
+
+    def test_snel_selectie_heeft_vijf_unieke_bekende_ids(self) -> None:
+        ids = self.selecties["snel"]
+        self.assertEqual(len(ids), 5)
+        self.assertEqual(len(set(ids)), 5)  # geen dubbelingen
+        bekend = {e["id"] for e in self.entries}
+        self.assertTrue(set(ids) <= bekend)
+
+    def test_select_entries_filtert_in_evalset_volgorde(self) -> None:
+        gekozen = run_eval.select_entries(self.entries, self.selecties, "snel")
+        ids = {e["id"] for e in gekozen}
+        self.assertEqual(ids, set(self.selecties["snel"]))
+        # evalset-volgorde, niet de volgorde in het selecties-blok
+        evalset_order = [e["id"] for e in self.entries]
+        self.assertEqual([e["id"] for e in gekozen], [i for i in evalset_order if i in ids])
+
+    def test_onbekende_selectie_naam_raises(self) -> None:
+        with self.assertRaisesRegex(RuntimeError, "Onbekende selectie 'bestaat-niet'.*snel"):
+            run_eval.select_entries(self.entries, self.selecties, "bestaat-niet")
+
+    def test_selectie_met_onbekend_id_raises(self) -> None:
+        selecties = {"x": ["knwu-actuele-versie-titel20", "deze-bestaat-niet"]}
+        with self.assertRaisesRegex(RuntimeError, "niet in de evalset.*deze-bestaat-niet"):
+            run_eval.select_entries(self.entries, selecties, "x")
+
+    def test_parse_args_selectie(self) -> None:
+        self.assertEqual(run_eval.parse_args(["--selectie", "snel"]).selectie, "snel")
+        self.assertIsNone(run_eval.parse_args([]).selectie)
+        # pytest-args (onbekend voor de runner) worden genegeerd i.p.v. gefaald
+        self.assertIsNone(run_eval.parse_args(["tests/test_run_eval.py", "-v"]).selectie)
+
+    def test_main_draait_alleen_de_selectie(self) -> None:
+        import argparse
+        import tempfile
+
+        gezien: list[str] = []
+
+        def fake_plan(entry, api_key, today, rules):
+            gezien.append(entry["id"])
+            return {
+                "route": "router", "route_reden": "via_router", "agent_id": "ag_router",
+                "lookup": None, "intake_ms": 0.0, "offer": None,
+            }
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with (
+                patch.object(run_eval, "load_dotenv"),
+                patch.dict(os.environ, {"MISTRAL_API_KEY": "key"}),
+                patch.object(run_eval, "parse_args", return_value=argparse.Namespace(selectie="snel")),
+                patch.object(run_eval, "load_evalset", return_value=self.entries),
+                patch.object(run_eval, "load_peildatum", return_value=PEILDATUM),
+                patch.object(run_eval, "load_selecties", return_value=self.selecties),
+                patch.object(run_eval, "EVAL_DIR", Path(tmp)),  # last_run.json niet overschrijven
+                patch.object(run_eval, "plan_entry", side_effect=fake_plan),
+                patch.object(
+                    run_eval, "run_conversation",
+                    return_value={"antwoord": "", "trace": [], "error": ""},
+                ),
+            ):
+                run_eval.main()
+        ids = set(self.selecties["snel"])
+        verwacht = [e["id"] for e in self.entries if e["id"] in ids]
+        self.assertEqual(gezien, verwacht)
+        self.assertEqual(len(gezien), 5)
+
+    def test_snel_vragen_gaan_via_een_llm_route(self) -> None:
+        # een timingvergelijking heeft alleen zin bij vragen die echt een
+        # LLM-call doen; bypass is 0 ms en zegt niets over de doorlooptijd
+        env = {
+            "MISTRAL_AGENT_ID": "ag_router",
+            "MISTRAL_AGENT_ID_KNWU": "ag_knwu",
+            "MISTRAL_AGENT_ID_REGIO": "ag_regio",
+            "MISTRAL_AGENT_ID_CLUB": "ag_club",
+        }
+        intake_result = {
+            "intentie": "regelgeving",
+            "domein": "knwu",
+            "discipline": "onbekend",
+            "geboortejaar": None,
+            "leeftijd": None,
+            "confidence": 0.95,
+        }
+        rules = run_eval.knwu_categories.load_rules()
+        for e in run_eval.select_entries(self.entries, self.selecties, "snel"):
+            with self.subTest(e["id"]):
+                with patch.dict(os.environ, env), patch.object(
+                    run_eval.intake, "classify_message", return_value=dict(intake_result)
+                ):
+                    plan = run_eval.plan_entry(e, "key", PEILDATUM, rules)
+                self.assertNotEqual(plan["route"], "bypass", e["id"])
+                self.assertIsNotNone(plan["agent_id"])

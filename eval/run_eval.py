@@ -41,6 +41,12 @@ naar eval/last_run.json; exit-code 0 bij halen van de gate, anders 1.
 Draai handmatig door de beheerder na elke library-update — NOOIT in CI
 (geen live API-calls in CI). Zie docs/reference/eval-set.md.
 
+Met `--selectie <naam>` draait de runner alleen de vragen van die benoemde
+selectie uit evalset.yaml (bv. `--selectie snel`: 5 vragen met een stabiele
+doorlooptijd van 1-2 min, voor een snelle v1/v2-vergelijking, #175) in plaats
+van de hele set; in last_run.json staat dan `"selectie": "<naam>"` in de
+summary. De gate (>= 90%) is alleen betekenisvol op de volledige set.
+
 Environment (uit .env in de repo-root; de file wint van shellvariabelen):
 - MISTRAL_API_KEY               (verplicht)
 - MISTRAL_AGENT_ID_KNWU / MISTRAL_AGENT_ID_REGIO / MISTRAL_AGENT_ID_CLUB
@@ -50,6 +56,7 @@ Environment (uit .env in de repo-root; de file wint van shellvariabelen):
 Afhankelijkheden: pip install requests pyyaml python-dotenv
 """
 
+import argparse
 import json
 import os
 import re
@@ -99,6 +106,52 @@ def load_evalset(path: Path) -> list[dict]:
     with path.open(encoding="utf-8") as f:
         data = yaml.safe_load(f)
     return data["evalset"]
+
+
+def load_selecties(path: Path) -> dict[str, list[str]]:
+    """Benoemde selecties uit evalset.yaml: naam -> lijst entry-ids (#175)."""
+    with path.open(encoding="utf-8") as f:
+        selecties = yaml.safe_load(f).get("selecties") or {}
+    return {naam: list(ids) for naam, ids in selecties.items()}
+
+
+def select_entries(entries: list[dict], selecties: dict[str, list[str]], naam: str) -> list[dict]:
+    """Filter de evalset op een benoemde selectie, in evalset-volgorde.
+
+    Een onbekende naam of een id dat niet in de evalset staat is een
+    configuratiefout (RuntimeError) — geen stille lege run.
+    """
+    if naam not in selecties:
+        raise RuntimeError(
+            f"Onbekende selectie '{naam}': kies één van "
+            f"{sorted(selecties) if selecties else 'geen selecties gedefinieerd in evalset.yaml'}"
+        )
+    ids = selecties[naam]
+    bekend = {e["id"] for e in entries}
+    onbekend = [i for i in ids if i not in bekend]
+    if onbekend:
+        raise RuntimeError(
+            f"Selectie '{naam}' bevat id(s) die niet in de evalset staan: {onbekend}"
+        )
+    gekozen = set(ids)
+    return [e for e in entries if e["id"] in gekozen]
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """CLI van de runner. parse_known_args: de tests importeren main() onder
+    pytest, dus onbekende args (pytest-flags) negeren we in plaats van te falen."""
+    parser = argparse.ArgumentParser(
+        description="Eval-runner (handmatig, nooit in CI). Zie docs/reference/eval-set.md."
+    )
+    parser.add_argument(
+        "--selectie",
+        metavar="NAAM",
+        help="draai alleen de vragen van de benoemde selectie in evalset.yaml "
+        "(bv. 'snel': 5 vragen met 1-2 min doorlooptijd voor een snelle "
+        "vergelijking, #175) in plaats van de hele set",
+    )
+    args, _ = parser.parse_known_args(argv)
+    return args
 
 
 def load_peildatum(path: Path) -> date:
@@ -693,7 +746,14 @@ def main() -> int:
     api_key = os.environ.get("MISTRAL_API_KEY")
     if not api_key:
         raise RuntimeError("MISTRAL_API_KEY ontbreekt")
-    entries = load_evalset(EVAL_DIR / "evalset.yaml")
+    args = parse_args()
+    alle_entries = load_evalset(EVAL_DIR / "evalset.yaml")
+    entries = alle_entries
+    if args.selectie:
+        entries = select_entries(
+            alle_entries, load_selecties(EVAL_DIR / "evalset.yaml"), args.selectie
+        )
+        print(f"selectie '{args.selectie}': {len(entries)} van {len(alle_entries)} vragen")
     today = load_peildatum(EVAL_DIR / "evalset.yaml")
     rules = knwu_categories.load_rules()
     agent_names = agent_names_from_env()
@@ -754,6 +814,7 @@ def main() -> int:
             "llm_calls_totaal": sum(r.get("llm_calls", 0) for r in subset),
         }
     summary = {
+        "selectie": args.selectie or None,
         "totaal": total,
         "ok": ok,
         "pct": pct(ok, total),

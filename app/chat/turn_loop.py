@@ -43,7 +43,7 @@ class TurnResult:
     # performance-metingen (v2-7, #174): content-vrij, alleen duur/aantallen
     llm_ms: float = 0.0  # totale duur van alle chat()-calls
     tool_ms: float = 0.0  # totale duur van alle tool-uitvoeringen
-    first_output_ms: float = 0.0  # tijd tot eerste zichtbaar event (TextDelta/ToolCall)
+    first_output_ms: float | None = None  # tijd tot eerste zichtbaar event (TextDelta/ToolCall)
     usage: Usage | None = None  # som van het tokenverbruik over alle calls
 
 
@@ -114,7 +114,7 @@ def run_turn(
                         iteration,
                         llm_ms=llm_ms + (time.monotonic() - call_started) * 1000,
                         tool_ms=tool_ms,
-                        first_output_ms=first_output_ms or 0.0,
+                        first_output_ms=first_output_ms,
                         usage=usage,
                     )
                 elif isinstance(event, Error):

@@ -60,11 +60,11 @@ flowchart LR
    - `precheck_ms`: de 0-call pre-check (lookup-herkenning + routedecisie) in de `/chat`-handler, gemeten sinds de start van de beurt;
    - `llm_ms` / `tool_ms`: totale duur van alle `chat()`-calls respectievelijk tool-uitvoeringen, gemeten in `chat/turn_loop.py` en teruggekomen op het `TurnResult`;
    - `llm_calls`: het aantal `chat()`-calls (= iteraties van de turn-loop);
-   - `first_output_ms`: tijd tot het eerste zichtbare event (`TextDelta` of `ToolCall`) — de basis voor de acceptatiegate "eerste fase < 3 s";
-   - `prompt_tokens` / `completion_tokens`: som van het tokenverbruik; adapters leveren die als `Usage`-event vóór `Done` (de Mistral-adapter vraagt ze aan met `stream_options: {"include_usage": true}`);
-   - `route`: `bypass`, `aanvulling` of `agent`; `ok = 0` bij een mislukte beurt (telt niet mee in de samenvatting).
+   - `first_output_ms`: tijd tot het eerste zichtbare event (`TextDelta` of `ToolCall`) — de basis voor de acceptatiegate "eerste fase < 3 s". Bij een beurt die zonder zichtbaar event eindigt is de waarde `None`; bij de directe 0-call beurten (bypass, aanvullingsvraag) is het directe antwoord zelf de eerste zichtbare output, dus daar staat de responstijd;
+   - `prompt_tokens` / `completion_tokens`: som van het tokenverbruik over alle calls van de beurt (dus het *totale* verbruik, geen per-call uitsplitsing); adapters leveren die als `Usage`-event vóór `Done` (de Mistral-adapter vraagt ze aan met `stream_options: {"include_usage": true}`);
+   - `route`: `bypass`, `aanvulling` of `agent`; `ok = 0` bij een mislukte beurt — daarvan zijn de onderdeel-tijden en het tokenverbruik onbekend en staan alleen `precheck_ms` en `total_ms` vast; de samenvatting rekent alleen over geslaagde beurten.
    Ook de 0-call beurten (bypass, aanvullingsvraag) worden gemeten, met `llm_calls = 0`.
-2. **Opvragen voor beheer/analyse** — `/debug/performance` (achter dezelfde opt-in loopback-gate als `/debug/traces`) geeft de recente metingen plus de p50/p90-samenvatting. De meting is content-vrij: opvragen vereist geen database-inzicht in gespreksinhoud en de rijen bevatten geen vraag-, antwoord- of tool-inhoud.
+2. **Opvragen voor beheer/analyse** — `/debug/performance` (achter dezelfde opt-in loopback-gate als `/debug/traces`) geeft de recente metingen plus de p50/p90-samenvatting. Daarnaast draagt `/chat/status` de meting van de eigen job mee in het veld `performance` (content-vrij). De meting is content-vrij: opvragen vereist geen database-inzicht in gespreksinhoud en de rijen bevatten geen vraag-, antwoord- of tool-inhoud.
 3. **Retentie** — de performance-store purgeert op dezelfde cadans als de feedback-store (bij opstarten, bij elke feedback-POST en periodiek via de purge-lus; default 30 dagen). De traces zijn in-memory (rolling window van 100) en alleen gevuld bij `LOCAL_DEBUG_TRACES`.
 4. **v1-flow** — de feedback-store en de routing-traces werken ongewijzigd voor v1; de performance-store wordt alleen gevuld in de v2-flow (het instrumentatie-punt zit in de v2-job en de v2-direct-routes).
 

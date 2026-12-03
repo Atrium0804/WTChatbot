@@ -16,7 +16,7 @@ Het `chat`-package is het v2-gesprekcomponent uit de componentkaart: de app-zijd
 | Functie / type | Signatuur | Betekenis |
 | --- | --- | --- |
 | `run_turn` | `(chat_fn, *, system, turns, tools, execute_tool, max_iterations, on_event=None) -> TurnResult` | Draait één gebruikersbeurt door de turn-loop; `execute_tool(call)` geeft het toolresultaat als tekst |
-| `TurnResult` | dataclass | `answer`, `tool_calls` (tuple `ExecutedTool`), `iterations`, en sinds v2-7 (#174) de performance-meting: `llm_ms`, `tool_ms`, `first_output_ms` (tijd tot eerste zichtbaar event) en `usage` (som van de `Usage`-events) |
+| `TurnResult` | dataclass | `answer`, `tool_calls` (tuple `ExecutedTool`), `iterations`, en sinds v2-7 (#174) de performance-meting: `llm_ms`, `tool_ms`, `first_output_ms` (tijd tot eerste zichtbaar event; `None` als er geen was) en `usage` (som van de `Usage`-events) |
 | `TurnError` / `IterationLimitExceeded` | excepties | Gefaalde beurt (Error-event, gestrande stream, leeg antwoord) / iteratieplafond bereikt |
 
 ### `chat.agent`

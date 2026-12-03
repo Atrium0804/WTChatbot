@@ -284,6 +284,62 @@ def create_app(
             )
         return answer
 
+    def _record_performance(
+        conversation_id: str,
+        route: str,
+        trace: tracing.Trace,
+        *,
+        ok: bool = True,
+        precheck_ms: float,
+        llm_ms: float | None = None,
+        tool_ms: float | None = None,
+        llm_calls: int | None = None,
+        first_output_ms: float | None = None,
+        usage: llm_events.Usage | None = None,
+    ) -> dict:
+        """v2-7 (#174): leg de content-vrije performance-meting van één beurt vast —
+        in de performance-store én als performance-event in de trace (patroon van
+        de routing-traces, alleen aantallen/duur). Geef de meting terug voor het
+        job-overzicht in /chat/status."""
+        metrics = {
+            "route": route,
+            "ok": ok,
+            "precheck_ms": round(precheck_ms, 1),
+            "llm_ms": round(llm_ms, 1) if llm_ms is not None else None,
+            "tool_ms": round(tool_ms, 1) if tool_ms is not None else None,
+            "llm_calls": llm_calls,
+            "first_output_ms": (
+                round(first_output_ms, 1) if first_output_ms is not None else None
+            ),
+            "prompt_tokens": usage.prompt_tokens if usage else None,
+            "completion_tokens": usage.completion_tokens if usage else None,
+            "total_ms": round(trace.elapsed_ms(), 1),
+        }
+        performance.record_turn(
+            db,
+            conversation_id=conversation_id,
+            route=route,
+            ok=ok,
+            precheck_ms=metrics["precheck_ms"],
+            llm_ms=metrics["llm_ms"],
+            tool_ms=metrics["tool_ms"],
+            llm_calls=llm_calls,
+            first_output_ms=metrics["first_output_ms"],
+            prompt_tokens=metrics["prompt_tokens"],
+            completion_tokens=metrics["completion_tokens"],
+            total_ms=metrics["total_ms"],
+        )
+        trace.record(
+            "performance",
+            llm_calls=llm_calls,
+            llm_ms=metrics["llm_ms"],
+            tool_ms=metrics["tool_ms"],
+            first_output_ms=metrics["first_output_ms"],
+            prompt_tokens=metrics["prompt_tokens"],
+            completion_tokens=metrics["completion_tokens"],
+        )
+        return metrics
+
     def _accept_lookup_turn(
         conversation_id: str, message: str, today_date: date
     ) -> tuple[lookups.BypassDecision, int, lookups.VerzetOffer | None]:
@@ -595,31 +651,16 @@ def create_app(
             job["phase"] = chat_phases.PHASE_KLAAR
             job["answer"] = answer
             job["conversation_id"] = conversation_id
-            # v2-7 (#174): de performance-meting van deze beurt — content-vrij,
-            # in de performance-store én in de trace (patroon van de routing-traces)
-            total_ms = trace.elapsed_ms()
-            usage = result.usage
-            performance.record_turn(
-                db,
-                conversation_id=conversation_id,
-                route="agent",
+            job["performance"] = _record_performance(
+                conversation_id,
+                "agent",
+                trace,
                 precheck_ms=precheck_ms,
                 llm_ms=result.llm_ms,
                 tool_ms=result.tool_ms,
                 llm_calls=result.iterations,
                 first_output_ms=result.first_output_ms,
-                prompt_tokens=usage.prompt_tokens if usage else None,
-                completion_tokens=usage.completion_tokens if usage else None,
-                total_ms=total_ms,
-            )
-            trace.record(
-                "performance",
-                llm_calls=result.iterations,
-                llm_ms=round(result.llm_ms, 1),
-                tool_ms=round(result.tool_ms, 1),
-                first_output_ms=round(result.first_output_ms, 1),
-                prompt_tokens=usage.prompt_tokens if usage else None,
-                completion_tokens=usage.completion_tokens if usage else None,
+                usage=result.usage,
             )
             trace.record("done")
         except asyncio.CancelledError:
@@ -630,14 +671,9 @@ def create_app(
             job["phase"] = chat_phases.PHASE_FOUT
             job["error"] = f"{FOUTMELDING_OPHALEN} ({exc})"
             # v2-7: ook de mislukte beurt telt mee (ok=0; de samenvatting rekent
-            # alleen over geslaagde beurten)
-            performance.record_turn(
-                db,
-                conversation_id=conversation_id,
-                route=job.get("route", "onbekend"),
-                ok=False,
-                precheck_ms=precheck_ms,
-                total_ms=trace.elapsed_ms(),
+            # alleen over geslaagde beurten; de onderdeel-tijden zijn onbekend)
+            job["performance"] = _record_performance(
+                conversation_id, job["route"], trace, ok=False, precheck_ms=precheck_ms
             )
             trace.record("error", reason=type(exc).__name__)
 
@@ -680,14 +716,16 @@ def create_app(
         if isinstance(decision, lookups.NeedsInputForBypass):
             trace.record("route", route="aanvulling", reason="lookup_needs_input")
             answer = lookups.render_clarification(decision)
-            # v2-7 (#174): de 0-call aanvullingsbeurt telt ook mee in de meting
-            performance.record_turn(
-                db,
-                conversation_id=conversation_id,
-                route="aanvulling",
-                precheck_ms=trace.elapsed_ms(),
+            # v2-7 (#174): de 0-call aanvullingsbeurt telt ook mee; het antwoord
+            # zelf is hier de eerste zichtbare output (== responstijd)
+            eerste_output = trace.elapsed_ms()
+            _record_performance(
+                conversation_id,
+                "aanvulling",
+                trace,
+                precheck_ms=eerste_output,
                 llm_calls=0,
-                total_ms=trace.elapsed_ms(),
+                first_output_ms=eerste_output,
             )
             return _direct_response(conversation_id, message, answer, trace, route="aanvulling")
         job_id = _new_job(chat_phases.PHASE_LEES)
@@ -739,14 +777,16 @@ def create_app(
             answer = lookups.render_answer(decision, payload.language_level)
             route = "bypass" if config.FLOW == "v2" else None
             if config.FLOW == "v2":
-                # v2-7 (#174): de 0-call bypass telt ook mee in de meting
-                performance.record_turn(
-                    db,
-                    conversation_id=conversation_id,
-                    route="bypass",
-                    precheck_ms=trace.elapsed_ms(),
+                # v2-7 (#174): de 0-call bypass telt ook mee; het antwoord zelf is
+                # hier de eerste zichtbare output (== responstijd)
+                eerste_output = trace.elapsed_ms()
+                _record_performance(
+                    conversation_id,
+                    "bypass",
+                    trace,
+                    precheck_ms=eerste_output,
                     llm_calls=0,
-                    total_ms=trace.elapsed_ms(),
+                    first_output_ms=eerste_output,
                 )
             return _direct_response(conversation_id, message, answer, trace, route=route)
         if config.FLOW == "v2":
@@ -828,8 +868,13 @@ def create_app(
         if job["status"] == "done":
             result["answer"] = job.get("answer", "")
             result["conversation_id"] = job.get("conversation_id", "")
+            if job.get("performance"):
+                # v2-7: de content-vrije meting hoort bij het job-overzicht
+                result["performance"] = job["performance"]
         elif job["status"] == "error":
             result["error"] = job.get("error", "Er ging iets mis.")
+            if job.get("performance"):
+                result["performance"] = job["performance"]
         return result
 
     @app.post("/feedback")

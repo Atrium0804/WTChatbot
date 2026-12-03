@@ -54,6 +54,8 @@ def test_eenvoudig_antwoord_uit_textdeltas():
 def test_done_met_volledig_antwoord_zonder_deltas():
     result = _run([[events.Done("compleet antwoord")]])
     assert result.answer == "compleet antwoord"
+    # geen zichtbaar event (TextDelta/ToolCall) geweest: geen eerste-output-meting
+    assert result.first_output_ms is None
 
 
 def test_fasen_komen_uit_de_eigen_events():

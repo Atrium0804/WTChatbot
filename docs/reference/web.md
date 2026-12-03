@@ -16,10 +16,10 @@ Het `web`-package is de HTTP-laag van de app: FastAPI-proxy die `/chat`, `/chat/
 | Route | Methode | Betekenis |
 | --- | --- | --- |
 | `/chat` | POST | `{message, conversation_id, client_id, language_level}` → direct 200 (bypass/aanvullingsvraag/stub, in v2 met `route` in het body) of 202 + `job_id` voor een background job |
-| `/chat/status/{job_id}` | GET | `{status, phase, route?, answer?/error?}` — de GUI pollt hierop |
+| `/chat/status/{job_id}` | GET | `{status, phase, route?, answer?/error?, performance?}` — de GUI pollt hierop; sinds v2-7 (#174) draagt de done/error-status het content-vrije performance-veld mee |
 | `/feedback` | POST | duim omhoog/omlaag; content alleen bij duim-omlaag (`feedback/store.py`) |
 | `/healthz` | GET | `mistral_configured`/`mistral_reachable` |
-| `/debug`, `/debug/traces` | GET | lokaal debug-paneel (alleen met `LOCAL_DEBUG_TRACES=1`) |
+| `/debug`, `/debug/traces`, `/debug/performance` | GET | lokaal debug-paneel (alleen met `LOCAL_DEBUG_TRACES=1`); `/debug/performance` geeft de metingen per beurt plus de p50/p90-samenvatting |
 
 ### `web.main.create_app`
 

@@ -348,6 +348,11 @@ def test_v2_performance_meting_na_agent_beurt(tmp_path, monkeypatch, open_client
     resp = client.post("/chat", json={"message": "Hoe zit het met de verzekering?", "client_id": "c"})
     body, _ = _poll(client, resp.json()["job_id"])
     assert body["status"] == "done"
+    # het job-overzicht (/chat/status) draagt de content-vrije meting mee
+    assert body["performance"]["route"] == "agent"
+    assert body["performance"]["llm_calls"] == 1
+    assert body["performance"]["ok"] is True
+    assert body["performance"]["total_ms"] > 0.0
     rows = performance.turns(str(tmp_path / "test.db"))
     assert len(rows) == 1
     row = rows[0]
@@ -376,6 +381,8 @@ def test_v2_performance_bypass_en_aanvulling_zijn_0_call_beurten(tmp_path, monke
     assert all(r["llm_calls"] == 0 for r in rows)
     assert all(r["ok"] == 1 for r in rows)
     assert all(r["total_ms"] is not None for r in rows)
+    # het directe antwoord is hier de eerste zichtbare output (== responstijd)
+    assert all(r["first_output_ms"] is not None for r in rows)
 
 
 def test_v2_performance_mislukte_beurt_ok_0(tmp_path, monkeypatch, open_clients):
@@ -387,6 +394,7 @@ def test_v2_performance_mislukte_beurt_ok_0(tmp_path, monkeypatch, open_clients)
     resp = client.post("/chat", json={"message": "Hoe zit het met de verzekering?", "client_id": "c"})
     body, _ = _poll(client, resp.json()["job_id"])
     assert body["status"] == "error"
+    assert body["performance"]["ok"] is False  # ook in het job-overzicht
     rows = performance.turns(str(tmp_path / "test.db"))
     assert len(rows) == 1
     assert rows[0]["ok"] == 0

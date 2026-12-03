@@ -66,7 +66,7 @@ class Trace:
                 self._status = event
             entry = {
                 "event": event,
-                "elapsed_ms": round((time.monotonic() - self._start) * 1000, 1),
+                "elapsed_ms": round(self.elapsed_ms(), 1),
                 **fields,
             }
             self._events.append(entry)

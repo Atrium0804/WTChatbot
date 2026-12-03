@@ -40,7 +40,7 @@ _Avoid_: "wtcwoerden.nl" als bron in antwoorden, "de site"
 De nationale regelgevingsdocumenten (Titel 20, Nationale Besluiten, Handboek Veldrijden), alleen de hoofdstukken met algemene bepalingen, wegwielrennen en veldrijden. Enige toegestane bron, naast het Kenniscentrum, voor vragen over KNWU, landelijke of club/regio-overkoepelende wedstrijdregels en de organisatie van nationale wedstrijden en nationaal kampioenschappen (NK).
 
 **Bronvolgorde**:
-Vaste drie-wegs routering per vraagtype: KNWU-vragen alleen KNWU-bibliotheek en/of Kenniscentrum; regio-vragen (MNC Veldrijden, MNC wegwielrennen) eerst Regio-library (fallback KNWU); clubvragen alleen Club-library.
+Vaste routering per vraagtype: KNWU-vragen alleen KNWU-bibliotheek en/of Kenniscentrum; regio-vragen (MNC Veldrijden, MNC wegwielrennen) eerst Regio-library (fallback KNWU); clubvragen alleen Club-library; wijzigingsvragen alleen het archief. In v1 afgedwongen door router/handoffs per library; in v2 (#172) door prompt steering naar de juiste corpus-tool van de enkele agent.
 _Avoid_: "zoek overal", ongescopeerde retrieval
 
 
@@ -274,8 +274,14 @@ _Avoid_: "de AI" als vage aanduiding; "het brein"
 De volledige invoer naar het taalmodel: system prompt + gespreksgeschiedenis + de nieuwe vraag.
 
 **System prompt**:
-De vaste instructieregel bovenaan de prompt (wie de bot is, welke bronnen leidend zijn, toon, "verzin niets"). Staat per agent in `scripts/prompts/`.
+De vaste instructieregel bovenaan de prompt (wie de bot is, welke bronnen leidend zijn, toon, "verzin niets"). In v1 staat hij per platform-agent in `scripts/prompts/`; in v2 is er één **sturende systeemprompt** voor de enkele agent (`app/chat/prompts/agent-system.md`, #172).
 _Avoid_: "de/ai prompt" als vage term; "instructions" in het Nederlands
+
+**Sturende systeemprompt (v2)**:
+De ene system prompt van de enkele v2-agent (`app/chat/prompts/agent-system.md`, #172), gedestilleerd uit de v1 router-/expert-prompts. Stuurt via **prompt steering** de tool-keuze: bronvolgorde per vraagtype (welke corpus-tool), archief alleen bij wijzigingsvragen, websearch-uitleg in fase 1.
+
+**Corpus-tool (v2)**:
+Een per-corpus zoektool van de enkele v2-agent over de FTS5-index: `zoek_knwu`, `zoek_regio`, `zoek_club`, `zoek_archief` (`app/chat/tools.py`, #171/#172). Elke tool scopeert strikt op één corpus; de bronvolgorde bepaalt welke tool de prompt steering kiest. Naast de corpus-tools is `bereken_verzet` een tool van dezelfde agent.
 
 **Token**:
 De eenheid waarin een taalmodel tekst verwerkt en rekent (een woord of een deel ervan). Bepaalt zowel de kosten als de maximale lengte van invoer/uitvoer.

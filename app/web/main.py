@@ -12,12 +12,14 @@ bypass (alleen een aangevulde onvolledige lookup), direct-to-expert of router,
 en een streaming Mistral-call wier SSE-events de fase in /chat/status voeden
 (web/phases.py).
 
-Met FLOW=v2 (ADR-0011, #169/#170) draait de v2-flow: dezelfde 0-call pre-check
+Met FLOW=v2 (ADR-0011, #169/#170/#172) draait de v2-flow: dezelfde 0-call pre-check
 (bypass direct, onvolledige lookup als aanvullingsvraag zonder intake-call),
 daarna een background job met de eigen turn-loop (chat/turn_loop.py) en een
 provider-adapter (llm/; in productie de echte Mistral Chat Completions-adapter,
-zonder API-key de gescripte fake adapter). Fasen komen uit de eigen events
-(chat/phases.py); /chat en /chat/status blijven ongewijzigd.
+zonder API-key de gescripte fake adapter). De enkele agent krijgt één sturende
+systeemprompt (chat/agent.py) en de tools uit chat/tools.py (corpus-tools over de
+FTS5-index + bereken_verzet), die de app zelf uitvoert. Fasen komen uit de eigen
+events (chat/phases.py); /chat en /chat/status blijven ongewijzigd.
 
 Run:  uvicorn web.main:app --host 0.0.0.0 --port 8000   (vanuit app/)
 """
@@ -50,7 +52,9 @@ from feedback import store
 from feedback import tracing
 from chat import agent as chat_agent
 from chat import phases as chat_phases
+from chat import tools as chat_tools
 from chat import turn_loop
+from knowledge import index as knowledge_index
 from llm import events as llm_events
 from llm import fake as llm_fake
 from llm.mistral import adapter as llm_mistral
@@ -131,18 +135,11 @@ def stub_answer(message: str) -> str:
 FOUTMELDING_OPHALEN = "Er ging iets mis bij het ophalen van het antwoord. Probeer het opnieuw."
 
 
-def _tool_spec(function_tool: dict) -> llm_events.ToolSpec:
-    """Zet een OpenAI-stijl function-tooldefinitie om in de provider-neutrale ToolSpec."""
-    fn = function_tool["function"]
-    return llm_events.ToolSpec(
-        name=fn["name"], description=fn["description"], parameters=fn["parameters"]
-    )
-
-
 def create_app(
     db_path: Optional[str] = None,
     today: Callable[[], date] = context.today_in_netherlands,
     v2_chat_fn: llm_events.ChatFn | None = None,
+    knowledge_db_path: Optional[str] = None,
 ) -> FastAPI:
     db = db_path or config.DATABASE_PATH
     store.init_db(db)
@@ -181,7 +178,13 @@ def create_app(
         )
     else:
         chat_fn_v2 = llm_fake.demo_adapter()
-    v2_tools = [_tool_spec(function_calls.BEREKEN_VERZET_TOOL)]
+    # #172 v2-5: de tools van de enkele agent — vier corpus-tools over de FTS5-index
+    # plus bereken_verzet (chat/tools.py). Bij FLOW=v2 is de index bij het opstarten
+    # al opgebouwd (ensure_index herindexeert alleen als de vingerafdruk wijkt).
+    v2_tools = chat_tools.tool_specs()
+    knowledge_db = knowledge_db_path or config.KNOWLEDGE_DB_PATH
+    if config.FLOW == "v2":
+        knowledge_index.ensure_index(knowledge_db, config.KNOWLEDGE_CORPUS_ROOT)
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
@@ -472,10 +475,12 @@ def create_app(
         today_date: date,
         trace: tracing.Trace,
     ) -> None:
-        """#169/#170 v2-flow: de turn-loop draait in de app (chat/turn_loop.py) met de
-        provider-adapter (Mistral Chat Completions, llm/mistral/). Fasen komen uit de eigen events van
-        de turn-loop (chat/phases.py); /chat/status leest ze zoals in v1. Een
-        gefaalde of gestrande beurt eindigt in een nette foutmelding in de chat."""
+        """#169/#170/#172 v2-flow: de turn-loop draait in de app (chat/turn_loop.py) met de
+        provider-adapter (Mistral Chat Completions, llm/mistral/). De agent krijgt de
+        sturende systeemprompt (chat/agent.py) en de tools (chat/tools.py: corpus-tools
+        over de FTS5-index + bereken_verzet); de app voert ze zelf uit. Fasen komen uit
+        de eigen events van de turn-loop (chat/phases.py); /chat/status leest ze zoals
+        in v1. Een gefaalde of gestrande beurt eindigt in een nette foutmelding."""
         conversation_id = turn.conversation_id
         job = state["jobs"][job_id]
         job["status"] = "working"
@@ -489,22 +494,21 @@ def create_app(
                 trace.record("llm_error", reason=event.message)
 
         def execute_tool(call: llm_events.ToolCall) -> str:
-            outcome = function_calls.execute(
-                mistral_client.FunctionCall(
-                    tool_call_id=call.call_id, name=call.name, arguments=call.arguments
-                ),
+            def on_outcome(call: llm_events.ToolCall, result: str, status: str) -> None:
+                # #149: het toolresultaat zelf nooit loggen (kan persoonsgegevens
+                # bevatten, bv. geboortejaar); alleen toolnaam + status traceren
+                trace.record(
+                    "function_call",
+                    tool=call.name if call.name in chat_tools.tool_names() else "unknown",
+                    reason=status,
+                )
+            return chat_tools.execute_tool(
+                call,
+                db_path=knowledge_db,
                 year=today_date.year,
                 rules=category_rules,
+                on_outcome=on_outcome,
             )
-            # #149: setup en uitkomst, nooit geboortejaar of geslacht
-            trace.record(
-                "function_call",
-                tool=call.name if call.name in function_calls.KNOWN_FUNCTIONS else "unknown",
-                reason=outcome.status,
-                input=outcome.trace_input,
-                outcome=outcome.trace_outcome,
-            )
-            return outcome.result
 
         try:
             # net als in v1: taalniveau en eventuele bypass-feiten uit een

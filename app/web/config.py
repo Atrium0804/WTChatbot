@@ -79,6 +79,16 @@ LLM_TIMEOUT = int(os.environ.get("LLM_TIMEOUT", "180"))
 if LLM_TIMEOUT < 1:
     raise ValueError(f"LLM_TIMEOUT moet >= 1 zijn, niet {LLM_TIMEOUT}")
 
+# v2 knowledge (ADR-0011, #171/#172): pad naar de FTS5-index-database en naar de
+# corpus-root (knowledge-documents/). Bij FLOW=v2 bouwt de app bij het opstarten
+# de index (opnieuw) op als de vingerafdruk wijkt (knowledge/index.py).
+# In docker is de corpus als read-only volume gemount (docker-compose.yml) en
+# staat KNOWLEDGE_CORPUS_ROOT op /srv/knowledge-documents.
+KNOWLEDGE_DB_PATH = os.environ.get("KNOWLEDGE_DB_PATH", str(BASE_DIR / "data" / "knowledge-fts.db"))
+KNOWLEDGE_CORPUS_ROOT = os.environ.get(
+    "KNOWLEDGE_CORPUS_ROOT", str(BASE_DIR.parent / "knowledge-documents")
+)
+
 MAX_QUESTION_LENGTH = int(os.environ.get("MAX_QUESTION_LENGTH", "1000"))
 RATE_LIMIT_PER_HOUR = int(os.environ.get("RATE_LIMIT_PER_HOUR", "20"))
 RATE_WINDOW_SECONDS = 3600

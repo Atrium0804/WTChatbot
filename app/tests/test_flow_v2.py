@@ -5,6 +5,7 @@ Toetst: 0-call pre-check (bypass + aanvullingsvraag), turn-loop via 202+status,
 fasen uit de eigen events, het foutpad en dat FLOW=v1 ongestoord blijft.
 """
 
+import json
 import os
 import sys
 import tempfile
@@ -16,6 +17,10 @@ from typing import Any
 import pytest
 
 os.environ["DATABASE_PATH"] = str(Path(tempfile.mkdtemp()) / "import-time.db")
+# v2-knowledge (#172): in tests wijst de FTS5-index en de corpus-root naar een
+# lege tmp-map, zodat create_app geen echte index over knowledge-documents bouwt.
+os.environ["KNOWLEDGE_DB_PATH"] = str(Path(tempfile.mkdtemp()) / "knowledge-fts.db")
+os.environ["KNOWLEDGE_CORPUS_ROOT"] = str(Path(tempfile.mkdtemp()) / "leeg-corpus")
 os.environ["MISTRAL_API_KEY"] = ""
 os.environ["MISTRAL_AGENT_ID"] = ""
 
@@ -178,6 +183,80 @@ def test_v2_iteratieplafond_in_de_chat(tmp_path, monkeypatch, open_clients):
     body, _ = _poll(client, resp.json()["job_id"])
     assert body["status"] == "error"
     assert "iteratieplafond" in body["error"]
+
+
+def test_v2_agent_gebruikt_corpus_tools_uit_eigen_fts5_index(tmp_path, monkeypatch, open_clients):
+    """#172: de enkele agent krijgt de sturende prompt + alle tools; een gescripte
+    zoek_knwu-aanroep levert treffers uit de eigen FTS5-index (route `agent`)."""
+    from knowledge import index as knowledge_index
+
+    root = tmp_path / "corpus"
+    (root / "knwu").mkdir(parents=True)
+    (root / "knwu" / "TITEL_20 - TESTHOOFDSTUK.md").write_text(
+        "# TESTHOOFDSTUK\n\nVerzekering is verplicht bij deelname aan KNWU-wedstrijden.\n",
+        encoding="utf-8",
+    )
+    kdb = tmp_path / "knowledge-fts.db"
+    knowledge_index.build_index(kdb, root)
+    monkeypatch.setattr(config, "KNOWLEDGE_DB_PATH", str(kdb))
+    monkeypatch.setattr(config, "KNOWLEDGE_CORPUS_ROOT", str(root))
+
+    seen_systems = []
+
+    def script(system: str, turns: Sequence[events.Turn], tools: Sequence[events.ToolSpec]) -> Iterator[events.Event]:
+        seen_systems.append(system)
+        names = [t.name for t in tools]
+        assert names == ["zoek_knwu", "zoek_regio", "zoek_club", "zoek_archief", "bereken_verzet"]
+        if len(turns) == 1:
+            yield events.ToolCall("z1", "zoek_knwu", '{"query": "verzekering KNWU wedstrijd verplicht"}')
+            time.sleep(0.3)  # laat de poll de zoek-fase zien
+        else:
+            hits = json.loads(turns[-1].content)
+            document = hits["hits"][0]["document"]
+            yield events.TextDelta(f"Ja, volgens {document} is een verzekering verplicht.")
+            time.sleep(0.3)
+            yield events.Done()
+
+    client = make_client(tmp_path, monkeypatch, open_clients, chat_fn=fake.scripted_chat(script))
+    resp = client.post("/chat", json={"message": "Moet ik verzekerd zijn bij een KNWU-wedstrijd?", "client_id": "c"})
+    assert resp.status_code == 202
+    body, seen = _poll(client, resp.json()["job_id"])
+    assert body["status"] == "done"
+    assert body["route"] == "agent"
+    assert "TITEL_20 - TESTHOOFDSTUK.md" in body["answer"]
+    assert chat_phases.PHASE_ZOEK in seen  # de corpus-tool gaf de zoek-fase
+    # de sturende systeemprompt ging mee naar de adapter
+    assert "zoek_archief" in seen_systems[0] and "bronvolgorde" in seen_systems[0].lower()
+
+
+def test_v2_verzetvraag_gaat_door_bereken_verzet_tool(tmp_path, monkeypatch, open_clients):
+    """#172: bereken_verzet werkt als tool van de ene agent (hergebruik deterministische kern)."""
+    args = json.dumps({
+        "birth_year": 2012, "gender": "jongens", "chainring": 50,
+        "smallest_sprocket": 11, "largest_sprocket": 28,
+        "tire_width_mm": 28, "rim_diameter_mm": 622,
+    })
+
+    def script(system: str, turns: Sequence[events.Turn], tools: Sequence[events.ToolSpec]) -> Iterator[events.Event]:
+        if len(turns) == 1:
+            yield events.ToolCall("v1", "bereken_verzet", args)
+            time.sleep(0.3)  # laat de poll de verzet-fase zien
+        else:
+            result = json.loads(turns[-1].content)
+            yield events.TextDelta(
+                f"Zwaarste verzet {result['current']['heaviest_gear_m']} m, "
+                f"max toegestaan {result['limit_m']} m: te zwaar."
+            )
+            time.sleep(0.3)
+            yield events.Done()
+
+    client = make_client(tmp_path, monkeypatch, open_clients, chat_fn=fake.scripted_chat(script))
+    resp = client.post("/chat", json={"message": "Is 50/11-28 te zwaar voor een jongen uit 2012?", "client_id": "c"})
+    assert resp.status_code == 202
+    body, seen = _poll(client, resp.json()["job_id"])
+    assert body["status"] == "done"
+    assert "9.68" in body["answer"] and "6.7" in body["answer"]
+    assert chat_phases.PHASE_VERZET in seen
 
 
 def test_v1_flow_blijft_ongestoord(tmp_path, monkeypatch, open_clients):

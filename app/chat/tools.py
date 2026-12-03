@@ -1,0 +1,172 @@
+"""Tools van de enkele v2-agent (#172, ADR-0011): corpus-tools + `bereken_verzet`.
+
+De agent kiest via prompt steering (chat/prompts/agent-system.md) de juiste
+corpus-tool volgens de bronvolgorde; deze module definieert de tool-specs en
+voert de aanroepen app-zijdig uit: `zoek_knwu`/`zoek_regio`/`zoek_club`/
+`zoek_archief` over de FTS5-index (`knowledge/`) en `bereken_verzet` via de
+gedeelde deterministische tool (`domain/verzet_tool.py`).
+
+Elk toolresultaat is JSON: bij treffers een lijst hits met document, versie en
+snippet (zodat het model de Bron-regel kan zetten), bij geen treffers een
+`note`. Fouten gaan als `{"error": ...}` terug het gesprek in.
+"""
+
+import json
+from collections.abc import Callable, Sequence
+from pathlib import Path
+
+from domain import verzet_tool
+from knowledge import search
+from llm.events import ToolCall, ToolSpec
+
+# Maximaal aantal treffers per zoekopdracht (begrenst de prompt-lengte).
+MAX_HITS_PER_QUERY = 10
+DEFAULT_HITS_PER_QUERY = 5
+
+# corpus-toolnaam -> (zoekfunctie, description voor de tool-spec)
+ZOEK_TOOLS: dict[str, tuple[Callable[..., list[search.SearchHit]], str]] = {
+    "zoek_knwu": (
+        search.zoek_knwu,
+        "Zoek in het KNWU-corpus (Titel 20, Nationale Besluiten, Handboek Veldrijden). "
+        " ALLEEN voor nationale KNWU-vragen: licenties, verzekeringen, NK's, "
+        "leeftijdscategorie, maximaal toegestaan verzet, Titel 20, Nationale Besluiten. "
+        "Gebruik dit corpus nooit voor regio- of clubvragen.",
+    ),
+    "zoek_regio": (
+        search.zoek_regio,
+        "Zoek in het regio-corpus (MNC Veldrijden, MNC wegwielrennen / Hans van den Hengel "
+        "Competitie, regio Midden). Voor vragen over regiowedstrijden en -reglementen: "
+        "raadpleeg dit corpus EERST; is het antwoord niet sluitend, zoek dan met "
+        "zoek_knwu (bv. NK-regelgeving).",
+    ),
+    "zoek_club": (
+        search.zoek_club,
+        "Zoek in het club-corpus (ZMC, clubreglementen, clubkleding, trainingen, "
+        "WTC Woerden documenten en de website-teksten van de jeugdsite). ALLEEN voor "
+        "clubvragen van WTC Woerden en algemene vragen die niet over KNWU-regelgeving "
+        "of regiowedstrijden gaan (bv. materiaal of een fiets kopen).",
+    ),
+    "zoek_archief": (
+        search.zoek_archief,
+        "Zoek in het archief (oude versies van KNWU-documenten). ALLEEN voor "
+        "wijzigingsvragen ('wat is er veranderd?', versieverschillen). Nooit gebruiken "
+        "bij actuele vragen.",
+    ),
+}
+
+_QUERY_PARAMETERS = {
+    "type": "object",
+    "properties": {
+        "query": {
+            "type": "string",
+            "description": "De zoekvraag in vrije tekst, namens de gebruiker.",
+        },
+        "limit": {
+            "type": "integer",
+            "description": f"Aantal treffers, standaard {DEFAULT_HITS_PER_QUERY}, maximaal {MAX_HITS_PER_QUERY}.",
+        },
+    },
+    "required": ["query"],
+    "additionalProperties": False,
+}
+
+
+def tool_specs() -> list[ToolSpec]:
+    """De tool-definities van de enkele agent: vier corpus-tools + bereken_verzet."""
+    specs = [
+        ToolSpec(name=name, description=description, parameters=_QUERY_PARAMETERS)
+        for name, (_fn, description) in ZOEK_TOOLS.items()
+    ]
+    specs.append(
+        ToolSpec(
+            name=verzet_tool.BEREKEN_VERZET,
+            description=(
+                verzet_tool.DESCRIPTION
+                + " ALLEEN voor vragen over het verzet van de eigen fiets "
+                "(kettingblad, cassette, bandenmaat); reken nooit zelf."
+            ),
+            parameters=verzet_tool.PARAMETERS,
+        )
+    )
+    return specs
+
+
+def _json(payload: dict) -> str:
+    return json.dumps(payload, ensure_ascii=False)
+
+
+def _execute_zoek(
+    name: str,
+    fn: Callable[..., list[search.SearchHit]],
+    arguments_json: str,
+    db_path: str | Path,
+) -> tuple[str, str]:
+    """Voer een corpus-zoekopdracht uit; geef (resultaat-JSON, status)."""
+    try:
+        arguments = json.loads(arguments_json or "{}")
+    except json.JSONDecodeError:
+        return _json({"error": "De argumenten zijn geen geldige JSON."}), "invalid_input"
+    if not isinstance(arguments, dict):
+        return _json({"error": "De argumenten moeten een JSON-object zijn."}), "invalid_input"
+    query = arguments.get("query")
+    if not isinstance(query, str) or not query.strip():
+        return _json({"error": f"Argument 'query' ontbreekt of is leeg bij tool '{name}'."}), "invalid_input"
+    limit = arguments.get("limit", DEFAULT_HITS_PER_QUERY)
+    if not isinstance(limit, int) or isinstance(limit, bool):
+        return _json({"error": "Argument 'limit' moet een geheel getal zijn."}), "invalid_input"
+    limit = max(1, min(limit, MAX_HITS_PER_QUERY))
+    hits = fn(db_path, query, limit=limit)
+    payload: dict = {
+        "tool": name,
+        "corpus": name.removeprefix("zoek_"),
+        "query": query,
+        "hits": [
+            {
+                "document": hit.document,
+                "version": hit.version,
+                "snippet": hit.snippet,
+            }
+            for hit in hits
+        ],
+    }
+    if not hits:
+        payload["note"] = (
+            "Geen treffers in dit corpus. Zoek NIET in een ander corpus als de vraag daar "
+            "niet bij past; zeg eerlijk dat het antwoord niet in je bronnen staat."
+        )
+    return _json(payload), "ok"
+
+
+def execute_tool(
+    call: ToolCall,
+    *,
+    db_path: str | Path,
+    year: int,
+    rules: dict,
+    on_outcome: Callable[[ToolCall, str, str], None] | None = None,
+) -> str:
+    """Voer één tool-aanroep van de agent uit; geef het resultaat als JSON-tekst.
+
+    Onbekende tool of ongeldige argumenten geven een `{"error": ...}`-resultaat
+    terug het gesprek in (zoals in v1), in plaats van een exceptie. Bij
+    `on_outcome(call, result, status)` kan de aanroeper (bv. de trace) het
+    resultaat meekrijgen — log het resultaat zelf nooit (het kan persoonsgegevens
+    bevatten, #149).
+    """
+    if call.name in ZOEK_TOOLS:
+        fn, _description = ZOEK_TOOLS[call.name]
+        result, status = _execute_zoek(call.name, fn, call.arguments, db_path)
+    elif call.name == verzet_tool.BEREKEN_VERZET:
+        outcome = verzet_tool.execute(call.arguments, year=year, rules=rules)
+        result, status = outcome.result, outcome.status
+    else:
+        result = _json({"error": f"Onbekende tool '{call.name}'."})
+        status = "error"
+    if on_outcome is not None:
+        on_outcome(call, result, status)
+    return result
+
+
+def tool_names() -> Sequence[str]:
+    """Namen van alle tools van de agent, in spec-volgorde."""
+    return [spec.name for spec in tool_specs()]

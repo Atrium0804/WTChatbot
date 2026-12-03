@@ -27,7 +27,7 @@ flowchart LR
 ### `app/domain/` — deterministische kern
 
 - **v1:** `verzet_advies.py`, `knwu_categories.py`, `message_recognition.py`, `lookups.py` + `knwu_categories.json`. Antwoorden leeftijdscategorie-, licentie- en verzetvragen zonder LLM-call (route `bypass`).
-- **Interface:** pure functies; invoer gebruikersbericht + lookup-toestand, uitvoer antwoord of `NeedsInput`.
+- **Interface:** pure functies; invoer gebruikersbericht + lookup-toestand, uitvoer antwoord of `NeedsInput`. Sinds v2-5 (#172) staat de gedeelde tool-uitvoering van `bereken_verzet` in `verzet_tool.py` (schema + validatie + `Outcome`), hergebruikt door `web/function_calls.py` (v1) en `chat/tools.py` (v2).
 - **v2-verdict: hergebruik** — ongewijzigd; de v2-agent gebruikt `bereken_verzet` als tool.
 
 ### `app/web/` — proxy
@@ -39,7 +39,7 @@ flowchart LR
 
 - **v1:** geen eigen module — gesprek wordt beheerd door Mistral (`conversation_id`); fasen (`phases.py`) mappen platform-SSE-events; `context.py` injecteert contextregels.
 - **v2:** wordt de kern: eigen turn-loop (system-prompt, turns, tools, max. iteraties), conversation-store (volledige turns in SQLite, 30-dagen purge — ADR-0011), fasen ontleend aan eigen events i.p.v. provider-events.
-- **v2-verdict: rebuild.** Sinds #169 (tracer bullet) bestaan `turn_loop.py` (tool-loop + iteratieplafond), `phases.py` (fasen uit eigen events), `agent.py` + `prompts/agent-system.md` (placeholder-systeemprompt); de conversation-store volgt in v2-6 (#173).
+- **v2-verdict: rebuild.** Sinds #169 (tracer bullet) bestaan `turn_loop.py` (tool-loop + iteratieplafond), `phases.py` (fasen uit eigen events) en `agent.py` + `prompts/agent-system.md`; sinds v2-5 (#172) is dat de **sturende systeemprompt** (gedestilleerd uit de v1 router-/expert-prompts) en `tools.py` met de tools van de enkele agent: corpus-tools `zoek_knwu`/`zoek_regio`/`zoek_club`/`zoek_archief` over de FTS5-index (prompt steering volgens de bronvolgorde) plus `bereken_verzet`. De conversation-store volgt in v2-6 (#173). Details: [reference/chat.md](../reference/chat.md).
 
 ### `app/llm/` — LLM-aansluiting
 

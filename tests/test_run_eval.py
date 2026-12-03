@@ -1162,6 +1162,7 @@ class PeildatumTests(unittest.TestCase):
         with (
             patch.object(run_eval, "load_dotenv"),
             patch.dict(os.environ, {"MISTRAL_API_KEY": "key"}),
+            patch.object(sys, "argv", ["run_eval.py"]),  # strikte parse_args onder pytest
             patch.object(run_eval, "plan_entry", side_effect=capture),
             self.assertRaises(Stop),
         ):
@@ -1213,11 +1214,13 @@ class SelectieTests(unittest.TestCase):
     def test_parse_args_selectie(self) -> None:
         self.assertEqual(run_eval.parse_args(["--selectie", "snel"]).selectie, "snel")
         self.assertIsNone(run_eval.parse_args([]).selectie)
-        # pytest-args (onbekend voor de runner) worden genegeerd i.p.v. gefaald
-        self.assertIsNone(run_eval.parse_args(["tests/test_run_eval.py", "-v"]).selectie)
+
+    def test_parse_args_tikfout_in_flag_faalt_hard(self) -> None:
+        # een tikfout (--selectiee) mag niet stilletjes de hele set draaien
+        with self.assertRaises(SystemExit):
+            run_eval.parse_args(["--selectiee", "snel"])
 
     def test_main_draait_alleen_de_selectie(self) -> None:
-        import argparse
         import tempfile
 
         gezien: list[str] = []
@@ -1233,7 +1236,7 @@ class SelectieTests(unittest.TestCase):
             with (
                 patch.object(run_eval, "load_dotenv"),
                 patch.dict(os.environ, {"MISTRAL_API_KEY": "key"}),
-                patch.object(run_eval, "parse_args", return_value=argparse.Namespace(selectie="snel")),
+                patch.object(sys, "argv", ["run_eval.py", "--selectie", "snel"]),
                 patch.object(run_eval, "load_evalset", return_value=self.entries),
                 patch.object(run_eval, "load_peildatum", return_value=PEILDATUM),
                 patch.object(run_eval, "load_selecties", return_value=self.selecties),

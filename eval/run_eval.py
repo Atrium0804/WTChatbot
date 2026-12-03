@@ -43,8 +43,8 @@ Draai handmatig door de beheerder na elke library-update — NOOIT in CI
 
 Met `--selectie <naam>` draait de runner alleen de vragen van die benoemde
 selectie uit evalset.yaml (bv. `--selectie snel`: 5 vragen met een stabiele
-doorlooptijd van 1-2 min, voor een snelle v1/v2-vergelijking, #175) in plaats
-van de hele set; in last_run.json staat dan `"selectie": "<naam>"` in de
+doorlooptijd van circa 1-2 min, voor een snelle v1/v2-vergelijking, #175) in
+plaats van de hele set; in last_run.json staat dan `"selectie": "<naam>"` in de
 summary. De gate (>= 90%) is alleen betekenisvol op de volledige set.
 
 Environment (uit .env in de repo-root; de file wint van shellvariabelen):
@@ -102,16 +102,18 @@ def normalize(text: str) -> str:
     return re.sub(r"[^a-z0-9,]", "", lowered)
 
 
-def load_evalset(path: Path) -> list[dict]:
+def _load_yaml(path: Path) -> dict:
     with path.open(encoding="utf-8") as f:
-        data = yaml.safe_load(f)
-    return data["evalset"]
+        return yaml.safe_load(f)
+
+
+def load_evalset(path: Path) -> list[dict]:
+    return _load_yaml(path)["evalset"]
 
 
 def load_selecties(path: Path) -> dict[str, list[str]]:
     """Benoemde selecties uit evalset.yaml: naam -> lijst entry-ids (#175)."""
-    with path.open(encoding="utf-8") as f:
-        selecties = yaml.safe_load(f).get("selecties") or {}
+    selecties = _load_yaml(path).get("selecties") or {}
     return {naam: list(ids) for naam, ids in selecties.items()}
 
 
@@ -138,8 +140,9 @@ def select_entries(entries: list[dict], selecties: dict[str, list[str]], naam: s
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    """CLI van de runner. parse_known_args: de tests importeren main() onder
-    pytest, dus onbekende args (pytest-flags) negeren we in plaats van te falen."""
+    """CLI van de runner. Strikt parsen: een tikfout in een flag (bv.
+    --selectiee) moet hard falen, niet stilletjes de hele set draaien.
+    Tests die main() aanroepen patchen sys.argv."""
     parser = argparse.ArgumentParser(
         description="Eval-runner (handmatig, nooit in CI). Zie docs/reference/eval-set.md."
     )
@@ -147,18 +150,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--selectie",
         metavar="NAAM",
         help="draai alleen de vragen van de benoemde selectie in evalset.yaml "
-        "(bv. 'snel': 5 vragen met 1-2 min doorlooptijd voor een snelle "
+        "(bv. 'snel': 5 vragen met circa 1-2 min doorlooptijd voor een snelle "
         "vergelijking, #175) in plaats van de hele set",
     )
-    args, _ = parser.parse_known_args(argv)
-    return args
+    return parser.parse_args(argv)
 
 
 def load_peildatum(path: Path) -> date:
     """De `peildatum` van de evalset: de datum waarop de verwachte antwoorden
     kloppen. Live runner en offline tests rekenen er allebei mee."""
-    with path.open(encoding="utf-8") as f:
-        value = yaml.safe_load(f).get("peildatum")
+    value = _load_yaml(path).get("peildatum")
     if not isinstance(value, date):
         raise ValueError(f"{path.name}: 'peildatum' ontbreekt of is geen datum (JJJJ-MM-DD): {value!r}")
     return value
@@ -739,14 +740,14 @@ def pct(n_ok: int, n_total: int) -> float:
     return round(100.0 * n_ok / n_total, 1) if n_total else 0.0
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     # override=True: na create_agents.py --apply staan nieuwe agent-ids in .env,
     # terwijl de shell vaak nog de oude (verwijderde) ids heeft → anders 404.
     load_dotenv(ENV_PATH, override=True)
     api_key = os.environ.get("MISTRAL_API_KEY")
     if not api_key:
         raise RuntimeError("MISTRAL_API_KEY ontbreekt")
-    args = parse_args()
+    args = parse_args(argv)
     alle_entries = load_evalset(EVAL_DIR / "evalset.yaml")
     entries = alle_entries
     if args.selectie:

@@ -88,13 +88,15 @@ peildatum: 2026-11-09
 # de hele set te draaien (bv. v1 vs v2 op dezelfde vragen, #175). Draai met:
 #   python eval/run_eval.py --selectie <naam>
 #
-# `snel`: de 5 vragen met een stabiele doorlooptijd van 1-2 minuten in de laatste
-# volledige run (eval - Mistral large high.md, gecrosscheckt tegen
-# eval/last_run.json). De uitschieters daarboven (>2 min, bv. 6m43) zijn
-# connection-/rate-limit-artefacten, geen echte modeltijd; bypass-vragen (0 ms)
-# zitten er evenmin in — die hebben geen zin in een timingvergelijking. Alle 5
-# gaan via een LLM-route (direct-knwu x2, direct-regio x2, direct-club x1) en
-# dekken de drie categorieën.
+# `snel`: de 5 vragen met een stabiele doorlooptijd van circa 1-2 minuten
+# (1m09-2m07 over de beide bronnen: de volledige run in
+# "eval - Mistral large high.md", gecrosscheckt tegen eval/last_run.json).
+# De uitschieters ver boven de 2 min (6m43, 4m19, 3m22, 2m48 in de md; 4m30
+# voor knwu-categorie-jongen-2013 in last_run.json) zijn connection-/rate-
+# limit-artefacten, geen echte modeltijd; bypass-vragen (0 ms) zitten er
+# evenmin in — die hebben geen zin in een timingvergelijking. Alle 5 gaan via
+# een LLM-route (direct-knwu x2, direct-regio x2, direct-club x1) en dekken
+# de drie categorieën.
 selecties:
   snel:
     - knwu-actuele-versie-titel20   # 1m49 in de md, 2m02 in last_run.json

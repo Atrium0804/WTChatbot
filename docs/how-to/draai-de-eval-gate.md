@@ -27,7 +27,7 @@ schema van de set staat in [eval-set (reference)](../reference/eval-set.md).
 
    **Snelle vergelijking** (bijv. v1 vs v2, #175) zonder de hele set te draaien —
    draai alleen een benoemde selectie, bv. `snel` (5 vragen met een stabiele
-   doorlooptijd van 1-2 min, zie [eval-set reference](../reference/eval-set.md)):
+   doorlooptijd van circa 1-2 min, zie [eval-set reference](../reference/eval-set.md)):
 
    ```powershell
    .\.venv\Scripts\python eval/run_eval.py --selectie snel

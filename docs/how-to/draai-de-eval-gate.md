@@ -46,8 +46,9 @@ schema van de set staat in [eval-set (reference)](../reference/eval-set.md).
    Bij `--flow v2` spiegelt de runner de app-zijde v2-flow en worden de
    websearch-cases uitgesloten met toelichting (zie
    [eval-set reference](../reference/eval-set.md)). Elke run landt met `"flow"`
-   in de summary van `last_run.json`; vergelijk score, `duur_ms`/`per_route` en
-   `first_output_ms` (eerste zichtbare fase) tussen de twee runs.
+   in de summary van `last_run.json` én in het per-flow archief
+   `last_run_v1.json` / `last_run_v2.json`; vergelijk score, `duur_ms`/`per_route`
+   en `first_output_ms` (eerste zichtbare fase) tussen de twee runs.
 
 3. **Lees het resultaat** in `eval/last_run.json` (volledig per-vraag resultaat inclusief
    het echte antwoord, handig voor review).

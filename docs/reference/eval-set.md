@@ -114,7 +114,7 @@ Bij v2 is het routevocabulaire anders: `bypass`/`aanvulling`/`agent`. Daarom wor
 
 **Websearch-cases zijn bij `--flow v2` uitgesloten**: fase 1 van v2 heeft geen websearch-tool (de agent legt uit en verwijst, ADR-0011/#167). De uitgesloten cases staan met toelichting in de summary van `last_run.json` onder `uitgesloten_voor_v2` en tellen niet mee in de gate — zodat de vergelijking met v1 eerlijk blijft. Bij v1 (default) gelden ze wel, inclusief de harde 100%-gate.
 
-In de summary van `last_run.json` staat voorts `flow` (`"v1"`/`"v2"`) en `selectie`, zodat v1- en v2-runs naast elkaar te vergelijken zijn: score, `duur_ms`, `per_route`, `first_output_ms`.
+In de summary van `last_run.json` staat voorts `flow` (`"v1"`/`"v2"`) en `selectie`. Elke run wordt tevens weggeschreven naar `eval/last_run_<flow>.json` (`last_run_v1.json` / `last_run_v2.json`), zodat een v1- en een v2-run naast elkaar blijven staan in plaats van elkaar te overschrijven — te vergelijken op score, `duur_ms`, `per_route` en `first_output_ms`. `last_run.json` is altijd de laatste run.
 
 | Variabele (uit `.env` in de repo-root) | Betekenis |
 | --- | --- |

@@ -35,8 +35,10 @@ per evalset-entry (default B1, de productiestandaard sinds #52). Per beurt
 legt last_run.json vast welke agent antwoordde (`trace`).
 
 Gate: globaal >= 90% en per categorie >= 90% correct met correcte bron;
-type `websearch` is een harde 100%-gate. Resultaat
-naar eval/last_run.json; exit-code 0 bij halen van de gate, anders 1.
+type `websearch` is een harde 100%-gate (bij `--flow v2` uitgesloten, zie boven).
+Resultaat naar eval/last_run.json (de laatste run) én eval/last_run_<flow>.json
+(per-flow archief, #175 — zo blijven v1- en v2-runs naast elkaar staan);
+exit-code 0 bij halen van de gate, anders 1.
 
 Draai handmatig door de beheerder na elke library-update — NOOIT in CI
 (geen live API-calls in CI). Zie docs/reference/eval-set.md.
@@ -71,6 +73,7 @@ import os
 import re
 import sys
 import time
+from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
@@ -217,15 +220,26 @@ def build_v2_chat_fn() -> llm_events.ChatFn:
     )
 
 
-def run_entry_v2(
-    entry: dict,
-    *,
-    chat_fn: llm_events.ChatFn,
-    knowledge_db: str,
-    today: date,
-    rules: dict,
-    max_iterations: int,
-) -> dict:
+@dataclass(frozen=True)
+class V2Setup:
+    """Alles wat een v2-eval-run nodig heeft, gespiegeld aan de app-startup
+    bij FLOW=v2 (web/main.py): provider-adapter, FTS5-index en iteratieplafond."""
+
+    chat_fn: llm_events.ChatFn
+    knowledge_db: str
+    max_iterations: int
+
+
+def _precheck_antwoord(
+    decision: lookups.ReadyForBypass | lookups.NeedsInputForBypass, taalniveau: str
+) -> tuple[str, str, str]:
+    """De 0-call pre-check van de v2-flow (web/main.py): (route, route_reden, antwoord)."""
+    if isinstance(decision, lookups.ReadyForBypass):
+        return "bypass", "regex_lookup", lookups.render_answer(decision, taalniveau)
+    return "aanvulling", "lookup_needs_input", lookups.render_clarification(decision)
+
+
+def run_entry_v2(entry: dict, v2: V2Setup, *, today: date, rules: dict) -> dict:
     """Speel één eval-entry af via de v2-flow, gespiegeld aan app/web/main.py:
     per bericht de deterministische pre-check (`bypass`/`aanvulling`, 0 LLM-calls),
     anders de turn-loop (`chat/turn_loop.run_turn`) met de provider-adapter en de
@@ -240,7 +254,9 @@ def run_entry_v2(
     tools = chat_tools.tool_specs()
 
     def execute_tool(call: llm_events.ToolCall) -> str:
-        return chat_tools.execute_tool(call, db_path=knowledge_db, year=today.year, rules=rules)
+        return chat_tools.execute_tool(
+            call, db_path=v2.knowledge_db, year=today.year, rules=rules
+        )
 
     state: lookups.LookupState = lookups.NoLookupState()
     history: list[llm_events.Turn] = []
@@ -258,14 +274,8 @@ def run_entry_v2(
         state = decision.next_state
         beurt_t0 = time.monotonic()
         calls: list[str] = []
-        if isinstance(decision, lookups.ReadyForBypass):
-            route, route_reden = "bypass", "regex_lookup"
-            antwoord = lookups.render_answer(decision, taalniveau)
-            llm_calls = 0
-            first_output_ms = round((time.monotonic() - beurt_t0) * 1000, 1)
-        elif isinstance(decision, lookups.NeedsInputForBypass):
-            route, route_reden = "aanvulling", "lookup_needs_input"
-            antwoord = lookups.render_clarification(decision)
+        if isinstance(decision, (lookups.ReadyForBypass, lookups.NeedsInputForBypass)):
+            route, route_reden, antwoord = _precheck_antwoord(decision, taalniveau)
             llm_calls = 0
             first_output_ms = round((time.monotonic() - beurt_t0) * 1000, 1)
         else:
@@ -277,12 +287,12 @@ def run_entry_v2(
                 )
             try:
                 result = turn_loop.run_turn(
-                    chat_fn,
+                    chat_fn=v2.chat_fn,
                     system=system,
                     turns=[*history, llm_events.UserTurn(user_message)],
                     tools=tools,
                     execute_tool=execute_tool,
-                    max_iterations=max_iterations,
+                    max_iterations=v2.max_iterations,
                 )
             except turn_loop.TurnError as exc:
                 return {
@@ -934,30 +944,24 @@ def main(argv: list[str] | None = None) -> int:
     agent_names = agent_names_from_env()
     # v2 (#175): provider-adapter + FTS5-index één keer opbouwen, zoals de app
     # bij FLOW=v2 bij het opstarten doet (web/main.py)
-    v2_setup: dict = {}
+    v2_setup: V2Setup | None = None
     if flow == "v2":
         from web import config as app_config  # noqa: E402  (lazy: na load_dotenv)
 
         knowledge_index.ensure_index(app_config.KNOWLEDGE_DB_PATH, app_config.KNOWLEDGE_CORPUS_ROOT)
-        v2_setup = {
-            "chat_fn": build_v2_chat_fn(),
-            "knowledge_db": app_config.KNOWLEDGE_DB_PATH,
-            "max_iterations": app_config.TURN_MAX_ITERATIONS,
-        }
+        v2_setup = V2Setup(
+            chat_fn=build_v2_chat_fn(),
+            knowledge_db=app_config.KNOWLEDGE_DB_PATH,
+            max_iterations=app_config.TURN_MAX_ITERATIONS,
+        )
     results = []
     for entry in entries:
         # #92: spiegel de productie-route (bypass / direct-<domein> / router)
         t0 = time.monotonic()
         if flow == "v2":
             # #175: v2-flow gespiegeld aan de app: pre-check + turn-loop
-            run = run_entry_v2(
-                entry,
-                chat_fn=v2_setup["chat_fn"],
-                knowledge_db=v2_setup["knowledge_db"],
-                today=today,
-                rules=rules,
-                max_iterations=v2_setup["max_iterations"],
-            )
+            assert v2_setup is not None
+            run = run_entry_v2(entry, v2_setup, today=today, rules=rules)
             plan = {"route": run["route"], "route_reden": run["route_reden"], "intake_ms": 0.0}
         else:
             plan = plan_entry(entry, api_key, today, rules)
@@ -1029,11 +1033,11 @@ def main(argv: list[str] | None = None) -> int:
             and hard_ok == len(hard)
         ),
     }
-    out = EVAL_DIR / "last_run.json"
-    out.write_text(
-        json.dumps({"summary": summary, "resultaten": results}, indent=2, ensure_ascii=False),
-        encoding="utf-8",
-    )
+    payload = json.dumps({"summary": summary, "resultaten": results}, indent=2, ensure_ascii=False)
+    # #175: last_run.json = de laatste run (ongewijzigd); last_run_<flow>.json is
+    # het per-flow archief, zodat een v1- en een v2-run naast elkaar blijven staan
+    (EVAL_DIR / "last_run.json").write_text(payload, encoding="utf-8")
+    (EVAL_DIR / f"last_run_{flow}.json").write_text(payload, encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False))
     return 0 if summary["gate_gehaald"] else 1
 

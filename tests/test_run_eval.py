@@ -1286,23 +1286,28 @@ class SelectieTests(unittest.TestCase):
 class V2FlowTests(unittest.TestCase):
     """#175: --flow v2 in de eval-runner — de v2-turn-loop gespiegeld aan de
     app (pre-check + run_turn + corpus-tools), websearch-cases uitgesloten
-    mét toelichting, side-by-side met v1 in last_run.json."""
-
-    KNOWLEDGE_DB = str(Path(run_eval.EVAL_DIR).parent / "app" / "data" / "knowledge-fts.db")
+    mét toelichting, side-by-side met v1 in last_run_<flow>.json."""
 
     def setUp(self) -> None:
         self.entries = {e["id"]: e for e in run_eval.load_evalset(EVALSET)}
         self.rules = run_eval.knwu_categories.load_rules()
 
-    def run_v2(self, entry: dict, chat_fn) -> dict:
-        return run_eval.run_entry_v2(
-            entry,
-            chat_fn=chat_fn,
-            knowledge_db=self.KNOWLEDGE_DB,
-            today=PEILDATUM,
-            rules=self.rules,
-            max_iterations=5,
+    def run_v2(self, entry: dict, chat_fn, knowledge_db: str = ":memory:") -> dict:
+        v2 = run_eval.V2Setup(chat_fn=chat_fn, knowledge_db=knowledge_db, max_iterations=5)
+        return run_eval.run_entry_v2(entry, v2, today=PEILDATUM, rules=self.rules)
+
+    def mini_index(self, tmp: str) -> str:
+        """Bouw een deterministische mini-FTS5-index in tmp (geen echte data nodig)."""
+        root = Path(tmp) / "knowledge-documents"
+        knwu = root / "knwu"
+        knwu.mkdir(parents=True)
+        (knwu / "TITEL_20-test.md").write_text(
+            "# TITEL 20 test\n\nMaximaal toegestaan verzet U15 wegwielrennen: 6,70 meter.\n",
+            encoding="utf-8",
         )
+        db = str(Path(tmp) / "knowledge.db")
+        run_eval.knowledge_index.build_index(db, root)
+        return db
 
     def test_parse_args_flow(self) -> None:
         self.assertEqual(run_eval.parse_args([]).flow, "v1")
@@ -1369,6 +1374,8 @@ class V2FlowTests(unittest.TestCase):
         self.assertTrue(result["agent_ok"])
 
     def test_v2_tool_call_wordt_app_zijdig_uitgevoerd(self) -> None:
+        import tempfile
+
         rounds: list[list] = []
 
         def chat(system, turns, tools):
@@ -1380,19 +1387,23 @@ class V2FlowTests(unittest.TestCase):
                 )
             else:
                 yield llm_events.TextDelta(
-                    "Maximaal 6,70 meter.\n\nBron: TITEL_20-Jeugdwielrennen_20260921, versie 2026-09-21"
+                    "Maximaal 6,70 meter.\n\nBron: TITEL_20-test, versie 2026"
                 )
                 yield llm_events.Done()
 
-        entry = self.entries["knwu-inschrijfgeld-jeugd"]  # agent-route, geen bypass
-        run = self.run_v2(entry, llm_fake.scripted_chat(chat))
+        with tempfile.TemporaryDirectory() as tmp:
+            db = self.mini_index(tmp)  # deterministische fixture, geen echte index nodig
+            entry = self.entries["knwu-inschrijfgeld-jeugd"]  # agent-route, geen bypass
+            run = self.run_v2(entry, llm_fake.scripted_chat(chat), knowledge_db=db)
         self.assertEqual(run["error"], "")
         self.assertEqual(run["llm_calls"], 2)  # tool-ronde + antwoord-ronde
         self.assertEqual(run["trace"][-1]["function_calls"], ["zoek_knwu"])
         tool_turns = [t for t in rounds[1] if isinstance(t, llm_events.ToolResultTurn)]
         self.assertEqual(len(tool_turns), 1)
         self.assertEqual(tool_turns[0].name, "zoek_knwu")
-        self.assertIn("hits", tool_turns[0].content)  # echte FTS5-treffers uit de index
+        # echte FTS5-treffer uit de fixture-index, niet alleen een lege hits-lijst
+        self.assertIn("6,70 meter", tool_turns[0].content)
+        self.assertIn("TITEL_20-test", tool_turns[0].content)
 
     def test_v2_beurten_bouwen_history_voor_vervolgvraag(self) -> None:
         seen: list[list] = []
@@ -1475,6 +1486,10 @@ class V2FlowTests(unittest.TestCase):
             ):
                 run_eval.main()
             data = json.loads((Path(tmp) / "last_run.json").read_text(encoding="utf-8"))
+            # per-flow archief: v2-run staat naast een eventuele v1-run
+            data_v2 = json.loads((Path(tmp) / "last_run_v2.json").read_text(encoding="utf-8"))
+            self.assertEqual(data_v2["summary"]["flow"], "v2")
+            self.assertFalse((Path(tmp) / "last_run_v1.json").exists())
 
         self.assertEqual(data["summary"]["flow"], "v2")
         self.assertEqual(
@@ -1524,6 +1539,8 @@ class V2FlowTests(unittest.TestCase):
             ):
                 run_eval.main()
             data = json.loads((Path(tmp) / "last_run.json").read_text(encoding="utf-8"))
+            data_v1 = json.loads((Path(tmp) / "last_run_v1.json").read_text(encoding="utf-8"))
+            self.assertEqual(data_v1["summary"]["flow"], "v1")
 
         self.assertEqual(data["summary"]["flow"], "v1")
         self.assertEqual(data["summary"]["uitgesloten_voor_v2"], [])

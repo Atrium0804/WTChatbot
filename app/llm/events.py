@@ -7,6 +7,7 @@ app (`chat/turn_loop.py`), niet in de adapter. Deze module bevat alleen
 provider-neutrale data: geen Mistral-/Anthropic-types.
 """
 
+import json
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from typing import TypeAlias
@@ -19,6 +20,21 @@ class ToolCall:
     call_id: str
     name: str
     arguments: str
+
+
+def parse_tool_arguments(arguments: str) -> dict:
+    """Parse de JSON-argumentenstring van een ToolCall naar een dict.
+
+    Gedeeld door alle tool-uitvoerders (bv. domain/verzet_tool.py, chat/tools.py),
+    zodat de foutmeldingen overal gelijk zijn. Gooit ValueError bij ongeldige invoer.
+    """
+    try:
+        parsed = json.loads(arguments or "{}")
+    except json.JSONDecodeError:
+        raise ValueError("De argumenten zijn geen geldige JSON.") from None
+    if not isinstance(parsed, dict):
+        raise ValueError("De argumenten moeten een JSON-object zijn.")
+    return parsed
 
 
 @dataclass(frozen=True)

@@ -30,8 +30,9 @@ Het `chat`-package is het v2-gesprekcomponent uit de componentkaart: de app-zijd
 | Functie | Signatuur | Betekenis |
 | --- | --- | --- |
 | `tool_specs()` | `() -> list[ToolSpec]` | De vijf tools van de agent: `zoek_knwu`, `zoek_regio`, `zoek_club`, `zoek_archief`, `bereken_verzet` |
-| `execute_tool` | `(call, *, db_path, year, rules, on_outcome=None) -> str` | Voert één tool-aanroep uit; resultaat is JSON (hits met `document`/`version`/`snippet`, of `{"error": ...}`); `on_outcome(call, result, status)` voor tracing |
-| `tool_names()` | `() -> Sequence[str]` | Toolnamen in spec-volgorde |
+| `execute_tool` | `(call, *, db_path, year, rules, on_outcome=None) -> str` | Voert één tool-aanroep uit; resultaat is JSON (hits met `document`/`version`/`snippet`, of `{"error": ...}`); `on_outcome(call, ToolOutcome)` voor tracing (status + content-vrije trace-velden, #149) |
+| `ToolOutcome` | dataclass | `result`, `status`, `trace_input`, `trace_outcome` |
+| `tool_names()` | `() -> list[str]` | Toolnamen in spec-volgorde |
 
 ### `chat.phases`
 

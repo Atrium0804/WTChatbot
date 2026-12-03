@@ -33,7 +33,7 @@ flowchart LR
 ### `app/web/` — proxy
 
 - **v1:** `main.py` — routes (`/chat`, `/feedback`, `/healthz`, `/chat/status`), security headers, rate limit, background-jobs, turn-orkestratie.
-- **v2-verdict: verbeteren** — blijft FastAPI-proxy; orkestratie verhuist naar `chat/`, zelf blijft routes + security + job-model. Nieuw: `FLOW`-feature flag voor de cutover.
+- **v2-verdict: verbeteren** — blijft FastAPI-proxy; orkestratie verhuist naar `chat/`, zelf blijft routes + security + job-model. Nieuw: `FLOW`-feature flag voor de cutover; sinds v2-5 (#172) ook de wiring van de agent-tools en de FTS5-index (`KNOWLEDGE_DB_PATH`/`KNOWLEDGE_CORPUS_ROOT`). Details: [reference/web.md](../reference/web.md).
 
 ### `app/chat/` — gespreksloop
 

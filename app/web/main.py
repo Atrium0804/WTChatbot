@@ -494,13 +494,16 @@ def create_app(
                 trace.record("llm_error", reason=event.message)
 
         def execute_tool(call: llm_events.ToolCall) -> str:
-            def on_outcome(call: llm_events.ToolCall, result: str, status: str) -> None:
+            def on_outcome(call: llm_events.ToolCall, outcome: chat_tools.ToolOutcome) -> None:
                 # #149: het toolresultaat zelf nooit loggen (kan persoonsgegevens
-                # bevatten, bv. geboortejaar); alleen toolnaam + status traceren
+                # bevatten, bv. geboortejaar); net als in v1 alleen de content-vrije
+                # trace-velden (setup/uitkomst) traceren
                 trace.record(
                     "function_call",
                     tool=call.name if call.name in chat_tools.tool_names() else "unknown",
-                    reason=status,
+                    reason=outcome.status,
+                    input=outcome.trace_input,
+                    outcome=outcome.trace_outcome,
                 )
             return chat_tools.execute_tool(
                 call,

@@ -70,8 +70,10 @@ def _run_tool(db: Path, call: events.ToolCall) -> str:
 
 
 def test_tool_specs_bevatten_vier_corpus_tools_en_bereken_verzet():
-    names = [spec.name for spec in chat_tools.tool_specs()]
+    specs = chat_tools.tool_specs()
+    names = [spec.name for spec in specs]
     assert names == ["zoek_knwu", "zoek_regio", "zoek_club", "zoek_archief", "bereken_verzet"]
+    assert list(chat_tools.tool_names()) == names  # tool_names is consistent met de specs
     for spec in chat_tools.tool_specs()[:4]:
         assert spec.parameters["required"] == ["query"]
         assert spec.parameters["properties"]["query"]["type"] == "string"

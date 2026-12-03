@@ -12,12 +12,13 @@ snippet (zodat het model de Bron-regel kan zetten), bij geen treffers een
 """
 
 import json
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 from domain import verzet_tool
 from knowledge import search
-from llm.events import ToolCall, ToolSpec
+from llm.events import ToolCall, ToolSpec, parse_tool_arguments
 
 # Maximaal aantal treffers per zoekopdracht (begrenst de prompt-lengte).
 MAX_HITS_PER_QUERY = 10
@@ -71,6 +72,11 @@ _QUERY_PARAMETERS = {
 }
 
 
+def tool_names() -> list[str]:
+    """Namen van alle tools van de agent, in spec-volgorde."""
+    return [*ZOEK_TOOLS, verzet_tool.BEREKEN_VERZET]
+
+
 def tool_specs() -> list[ToolSpec]:
     """De tool-definities van de enkele agent: vier corpus-tools + bereken_verzet."""
     specs = [
@@ -95,25 +101,30 @@ def _json(payload: dict) -> str:
     return json.dumps(payload, ensure_ascii=False)
 
 
+@dataclass(frozen=True)
+class ToolOutcome:
+    """Resultaat van een tool-aanroep; `trace_input`/`trace_outcome` zijn de
+    content-vrije samenvattingen voor de trace (#149), leeg bij de zoek-tools."""
+
+    result: str
+    status: str
+    trace_input: str = ""
+    trace_outcome: str = ""
+
+
 def _execute_zoek(
     name: str,
     fn: Callable[..., list[search.SearchHit]],
-    arguments_json: str,
+    arguments: dict,
     db_path: str | Path,
-) -> tuple[str, str]:
-    """Voer een corpus-zoekopdracht uit; geef (resultaat-JSON, status)."""
-    try:
-        arguments = json.loads(arguments_json or "{}")
-    except json.JSONDecodeError:
-        return _json({"error": "De argumenten zijn geen geldige JSON."}), "invalid_input"
-    if not isinstance(arguments, dict):
-        return _json({"error": "De argumenten moeten een JSON-object zijn."}), "invalid_input"
+) -> ToolOutcome:
+    """Voer een corpus-zoekopdracht uit op het geparseerde argument-object."""
     query = arguments.get("query")
     if not isinstance(query, str) or not query.strip():
-        return _json({"error": f"Argument 'query' ontbreekt of is leeg bij tool '{name}'."}), "invalid_input"
+        return ToolOutcome(_json({"error": f"Argument 'query' ontbreekt of is leeg bij tool '{name}'."}), "invalid_input")
     limit = arguments.get("limit", DEFAULT_HITS_PER_QUERY)
     if not isinstance(limit, int) or isinstance(limit, bool):
-        return _json({"error": "Argument 'limit' moet een geheel getal zijn."}), "invalid_input"
+        return ToolOutcome(_json({"error": "Argument 'limit' moet een geheel getal zijn."}), "invalid_input")
     limit = max(1, min(limit, MAX_HITS_PER_QUERY))
     hits = fn(db_path, query, limit=limit)
     payload: dict = {
@@ -134,7 +145,7 @@ def _execute_zoek(
             "Geen treffers in dit corpus. Zoek NIET in een ander corpus als de vraag daar "
             "niet bij past; zeg eerlijk dat het antwoord niet in je bronnen staat."
         )
-    return _json(payload), "ok"
+    return ToolOutcome(_json(payload), "ok")
 
 
 def execute_tool(
@@ -143,30 +154,28 @@ def execute_tool(
     db_path: str | Path,
     year: int,
     rules: dict,
-    on_outcome: Callable[[ToolCall, str, str], None] | None = None,
+    on_outcome: Callable[[ToolCall, ToolOutcome], None] | None = None,
 ) -> str:
     """Voer één tool-aanroep van de agent uit; geef het resultaat als JSON-tekst.
 
     Onbekende tool of ongeldige argumenten geven een `{"error": ...}`-resultaat
     terug het gesprek in (zoals in v1), in plaats van een exceptie. Bij
-    `on_outcome(call, result, status)` kan de aanroeper (bv. de trace) het
-    resultaat meekrijgen — log het resultaat zelf nooit (het kan persoonsgegevens
-    bevatten, #149).
+    `on_outcome(call, outcome)` kan de aanroeper (bv. de trace) de outcome
+    meekrijgen — log `outcome.result` zelf nooit (kan persoonsgegevens bevatten, #149).
     """
     if call.name in ZOEK_TOOLS:
         fn, _description = ZOEK_TOOLS[call.name]
-        result, status = _execute_zoek(call.name, fn, call.arguments, db_path)
+        try:
+            arguments = parse_tool_arguments(call.arguments)
+        except ValueError as exc:
+            outcome = ToolOutcome(_json({"error": str(exc)}), "invalid_input")
+        else:
+            outcome = _execute_zoek(call.name, fn, arguments, db_path)
     elif call.name == verzet_tool.BEREKEN_VERZET:
-        outcome = verzet_tool.execute(call.arguments, year=year, rules=rules)
-        result, status = outcome.result, outcome.status
+        res = verzet_tool.execute(call.arguments, year=year, rules=rules)
+        outcome = ToolOutcome(res.result, res.status, res.trace_input, res.trace_outcome)
     else:
-        result = _json({"error": f"Onbekende tool '{call.name}'."})
-        status = "error"
+        outcome = ToolOutcome(_json({"error": f"Onbekende tool '{call.name}'."}), "error")
     if on_outcome is not None:
-        on_outcome(call, result, status)
-    return result
-
-
-def tool_names() -> Sequence[str]:
-    """Namen van alle tools van de agent, in spec-volgorde."""
-    return [spec.name for spec in tool_specs()]
+        on_outcome(call, outcome)
+    return outcome.result

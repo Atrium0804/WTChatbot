@@ -13,6 +13,7 @@ from dataclasses import asdict, dataclass
 from typing import Literal
 
 from domain import verzet_advies
+from llm.events import parse_tool_arguments
 
 logger = logging.getLogger(__name__)
 
@@ -145,11 +146,9 @@ def execute_bereken_verzet(arguments: dict, *, year: int, rules: dict) -> Outcom
 def execute(arguments_json: str, *, year: int, rules: dict) -> Outcome:
     """Voer de tool uit op de ruwe JSON-argumentenstring van het model."""
     try:
-        arguments = json.loads(arguments_json or "{}")
-    except json.JSONDecodeError:
-        return error("De argumenten zijn geen geldige JSON.", "invalid_input")
-    if not isinstance(arguments, dict):
-        return error("De argumenten moeten een JSON-object zijn.", "invalid_input")
+        arguments = parse_tool_arguments(arguments_json)
+    except ValueError as exc:
+        return error(str(exc), "invalid_input")
     try:
         return execute_bereken_verzet(arguments, year=year, rules=rules)
     except Exception:

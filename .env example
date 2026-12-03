@@ -23,3 +23,8 @@ RATE_LIMIT_PER_HOUR=
 # LLM_MODEL=mistral-large-4
 # LLM_REASONING=low        # of 'medium'
 # LLM_TIMEOUT=180
+
+# v2 knowledge (#171/#172): FTS5-index over het eigen corpus; in docker is de
+# corpus read-only gemount en staat KNOWLEDGE_CORPUS_ROOT op /srv/knowledge-documents
+# KNOWLEDGE_DB_PATH=app/data/knowledge-fts.db
+# KNOWLEDGE_CORPUS_ROOT=knowledge-documents

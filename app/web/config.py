@@ -100,9 +100,10 @@ FEEDBACK_HISTORY_TURNS = int(os.environ.get("FEEDBACK_HISTORY_TURNS", "10"))
 FEEDBACK_MAX_TEXT_LENGTH = int(os.environ.get("FEEDBACK_MAX_TEXT_LENGTH", "2000"))
 
 # v2 conversation-store (v2-6, #173; ADR-0011): alle beurten van een gesprek in de
-# eigen SQLite, purge op gespreksniveau onder dezelfde 30-dagen-retentie als de
-# feedback-store.
-CONVERSATION_RETENTION_DAYS = int(os.environ.get("CONVERSATION_RETENTION_DAYS", "30"))
+# eigen SQLite, purge op gespreksniveau. Korter dan de feedback-retentie (30): een
+# gesprek leeft maar één browsersessie (de GUI bewaart conversation_id niet), dus
+# twee dagen dekt ruim alle vervolgvragen — minder gespreksinhoud in de database.
+CONVERSATION_RETENTION_DAYS = int(os.environ.get("CONVERSATION_RETENTION_DAYS", "2"))
 if CONVERSATION_RETENTION_DAYS < 1:
     raise ValueError(f"CONVERSATION_RETENTION_DAYS moet >= 1 zijn, niet {CONVERSATION_RETENTION_DAYS}")
 

@@ -1,5 +1,6 @@
 """Tests voor de conversation-store (v2-6, #173): alle beurten van een gesprek
-in de eigen SQLite, purge op gespreksniveau onder de 30-dagen-retentie.
+in de eigen SQLite, purge op gespreksniveau onder de retentie (default 2 dagen,
+afwijkend van de 30 dagen van de feedback-retentie).
 Volgt het feedback-store-testpatroon (opslag, purge, geen content-lekkage)."""
 
 import sqlite3

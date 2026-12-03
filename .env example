@@ -30,5 +30,5 @@ RATE_LIMIT_PER_HOUR=
 # KNOWLEDGE_CORPUS_ROOT=knowledge-documents
 
 # v2 conversation-store (v2-6, #173): volledige beurten in de eigen SQLite; purge
-# op gespreksniveau onder dezelfde retentie als de feedback-store
-# CONVERSATION_RETENTION_DAYS=30
+# op gespreksniveau (2 dagen, korter dan de feedback-retentie)
+# CONVERSATION_RETENTION_DAYS=2

@@ -80,7 +80,7 @@ flowchart LR
 | `TURN_MAX_ITERATIONS` | `5` | Iteratieplafond per beurt (aantal chat()-calls incl. tool-rondes) |
 | `KNOWLEDGE_DB_PATH` | `app/data/knowledge-fts.db` | Pad van de FTS5-index-database |
 | `KNOWLEDGE_CORPUS_ROOT` | `knowledge-documents/` naast `app/` | Corpus-root; in docker `/srv/knowledge-documents` (read-only mount) |
-| `CONVERSATION_RETENTION_DAYS` | `30` | Retentie van de conversation-store; daarna purge op gespreksniveau (#173) |
+| `CONVERSATION_RETENTION_DAYS` | `2` | Retentie van de conversation-store; daarna purge op gespreksniveau (#173). Korter dan de 30 dagen van de feedback-retentie: een gesprek leeft maar één browsersessie |
 
 Bij `FLOW=v2` bouwt `create_app` bij het opstarten de FTS5-index op via `knowledge.index.ensure_index` (herindexeert alleen als de vingerafdruk wijkt) en initialiseert én purgt het de conversation-store (`chat.conversation_store`, zelfde databasebestand als de feedback-store).
 

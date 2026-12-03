@@ -43,7 +43,7 @@ Het `web`-package is de HTTP-laag van de app: FastAPI-proxy die `/chat`, `/chat/
 | `DATABASE_PATH` | `app/data/wtchat.db` | feedback-store én conversation-store (v2-6, #173) |
 | `RATE_LIMIT_PER_HOUR` | `20` | rate limiter per `client_id` |
 | `FEEDBACK_RETENTION_DAYS` | `30` | retentie/purge van feedback |
-| `CONVERSATION_RETENTION_DAYS` | `30` | retentie/purge van de conversation-store, op gespreksniveau (#173) |
+| `CONVERSATION_RETENTION_DAYS` | `2` | retentie/purge van de conversation-store, op gespreksniveau (#173); korter dan de feedback-retentie |
 
 Zie `.env example` in de repo-root voor de volledige lijst.
 

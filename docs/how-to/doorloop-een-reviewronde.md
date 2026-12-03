@@ -1,8 +1,5 @@
 # Doorloop een reviewronde
 
-> [!WARNING]
-> Deze pagina is door AI gegenereerd en nog niet door een mens gereviewd.
-
 Hoe je één [reviewronde](../../GLOSSARY.md) doorloopt: de vaste scenario's uit [eval/reviewvragen.md](../../eval/reviewvragen.md) zelf stellen aan de lokaal draaiende bot, ze beoordelen met de feedbackknop, de feedback door een AI laten analyseren en de goedgekeurde verbeteringen doorvoeren. Herhaal rondes tot een ronde geen enkele duim omlaag meer oplevert (issue #63).
 
 ## Voorwaarden

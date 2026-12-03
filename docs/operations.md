@@ -1,8 +1,5 @@
 # Operations
 
-> [!WARNING]
-> Deze pagina is door AI gegenereerd en nog niet door een mens gereviewd.
-
 Runbook voor het beheer van de WTChatbot-MVP: wie waarvoor verantwoordelijk is en welke procedures gelden voor meldingskanalen, API-keys, monitoring, websearch-allowlist en seizoenwissel. Termen volgen [GLOSSARY.md](../GLOSSARY.md); de onderliggende architectuurbesluiten staan in de [ADR's](adr/).
 
 ## Beheerder en vervanger

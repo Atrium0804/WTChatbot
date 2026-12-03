@@ -1,8 +1,5 @@
 # Categorieoverzicht
 
-> [!WARNING]
-> Deze pagina is door AI gegenereerd en nog niet door een mens gereviewd.
-
 Het categorieoverzicht is de [deterministische bypass](../../GLOSSARY.md) die leeftijdscategorie, oude categorie-indeling, maximaal toegestaan verzet en licentie in één antwoord toont (#102). Deze pagina somt invoer, beslissingen, seizoensregels, lookup-toestand, data en antwoordvorm op. Waarom de route zo loopt staat in [Hoe een vraag geroute wordt](../explanation/vraag-routing.md). Het toestandsmodel is besloten in [#125](https://github.com/Atrium0804/WTChatbot/issues/125#issuecomment-6930100869), de antwoordopmaak in de [ontwerpwijziging van #102](https://github.com/Atrium0804/WTChatbot/issues/102#issuecomment-6910594855).
 
 ## Operaties

@@ -99,6 +99,13 @@ FEEDBACK_HISTORY_TURNS = int(os.environ.get("FEEDBACK_HISTORY_TURNS", "10"))
 # Max tekens per opgeslagen tekstveld (toelichting én per turn in de feedbackgeschiedenis).
 FEEDBACK_MAX_TEXT_LENGTH = int(os.environ.get("FEEDBACK_MAX_TEXT_LENGTH", "2000"))
 
+# v2 conversation-store (v2-6, #173; ADR-0011): alle beurten van een gesprek in de
+# eigen SQLite, purge op gespreksniveau onder dezelfde 30-dagen-retentie als de
+# feedback-store.
+CONVERSATION_RETENTION_DAYS = int(os.environ.get("CONVERSATION_RETENTION_DAYS", "30"))
+if CONVERSATION_RETENTION_DAYS < 1:
+    raise ValueError(f"CONVERSATION_RETENTION_DAYS moet >= 1 zijn, niet {CONVERSATION_RETENTION_DAYS}")
+
 # Iframe-embed is post-MVP: 'self' volstaat. Post-MVP verbreden naar de
 # clubsite-origin (frame-ancestors 'self' https://wtcwoerden.nl ...) en geen
 # X-Frame-Options sturen — zie issue #14.

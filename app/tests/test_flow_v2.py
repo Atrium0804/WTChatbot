@@ -28,6 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from fastapi.testclient import TestClient  # noqa: E402
 
+from feedback import tracing  # noqa: E402
 from chat import phases as chat_phases  # noqa: E402
 from llm import events  # noqa: E402
 from llm import fake  # noqa: E402
@@ -275,3 +276,93 @@ def test_v1_bypass_heeft_geen_route_veld(tmp_path, monkeypatch, open_clients):
     assert resp.status_code == 200
     assert "route" not in resp.json()
     assert "Categorie" in resp.json()["answer"]
+
+
+def test_v2_vervolgvraag_krijgt_eerdere_beurten_mee(tmp_path, monkeypatch, open_clients):
+    """#173: de tweede beurt van hetzelfde gesprek krijgt de eerdere beurten uit
+    de conversation-store mee als UserTurn/AssistantTurn — vervolgvragen houden
+    context zonder enige platformconversatie-id."""
+    calls: list[list[events.Turn]] = []
+
+    def spy(system: str, turns: Sequence[events.Turn], tools: Sequence[events.ToolSpec]) -> Iterator[events.Event]:
+        calls.append(list(turns))
+        yield events.TextDelta(f"antwoord {len(calls)}")
+        yield events.Done()
+
+    client = make_client(tmp_path, monkeypatch, open_clients, chat_fn=spy)
+    resp1 = client.post("/chat", json={"message": "eerste vraag", "client_id": "c"})
+    assert resp1.status_code == 202
+    body1, _ = _poll(client, resp1.json()["job_id"])
+    assert body1["status"] == "done"
+    conv_id = body1["conversation_id"]
+
+    resp2 = client.post("/chat", json={"message": "tweede vraag", "client_id": "c", "conversation_id": conv_id})
+    assert resp2.status_code == 202
+    body2, _ = _poll(client, resp2.json()["job_id"])
+    assert body2["status"] == "done"
+
+    assert len(calls[0]) == 1  # eerste beurt: alleen de nieuwe vraag
+    assert len(calls[1]) == 3  # tweede beurt: vraag 1, antwoord 1, vraag 2
+    eerste_vraag, eerste_antwoord, tweede_vraag = calls[1]
+    assert isinstance(eerste_vraag, events.UserTurn) and eerste_vraag.content == "eerste vraag"
+    assert isinstance(eerste_antwoord, events.AssistantTurn) and eerste_antwoord.content == "antwoord 1"
+    assert isinstance(tweede_vraag, events.UserTurn) and tweede_vraag.content == "tweede vraag"
+
+
+def test_v2_geschiedenis_overleeft_herstart(tmp_path, monkeypatch, open_clients):
+    """#173: het gesprek blijft begrijpelijk na herstart van de app — de
+    geschiedenis komt uit de store, niet uit het geheugen."""
+    calls: list[list[events.Turn]] = []
+
+    def spy(system: str, turns: Sequence[events.Turn], tools: Sequence[events.ToolSpec]) -> Iterator[events.Event]:
+        calls.append(list(turns))
+        yield events.TextDelta(f"antwoord {len(calls)}")
+        yield events.Done()
+
+    client1 = make_client(tmp_path, monkeypatch, open_clients, chat_fn=spy)
+    resp1 = client1.post("/chat", json={"message": "eerste vraag", "client_id": "c"})
+    body1, _ = _poll(client1, resp1.json()["job_id"])
+    assert body1["status"] == "done"
+
+    # herstart: nieuwe app-instantie op dezelfde database
+    client2 = make_client(tmp_path, monkeypatch, open_clients, chat_fn=spy)
+    resp2 = client2.post(
+        "/chat",
+        json={"message": "tweede vraag", "client_id": "c", "conversation_id": body1["conversation_id"]},
+    )
+    assert resp2.status_code == 202
+    body2, _ = _poll(client2, resp2.json()["job_id"])
+    assert body2["status"] == "done"
+    assert len(calls[1]) == 3
+    assert isinstance(calls[1][0], events.UserTurn) and calls[1][0].content == "eerste vraag"
+    assert isinstance(calls[1][1], events.AssistantTurn) and calls[1][1].content == "antwoord 1"
+
+
+def test_v2_traces_bevatten_geen_gespreksinhoud(tmp_path, monkeypatch, open_clients):
+    """#173: ook met de conversation-store staan vraag- en antwoordteksten niet
+    in de traces (zelfde privacy-afspraak als de feedback-store, #149)."""
+    VRAAG = "uniekevraag-in-de-trace-123"
+    ANTWOORD = "uniekantwoord-in-de-trace-456"
+
+    def chat(system: str, turns: Sequence[events.Turn], tools: Sequence[events.ToolSpec]) -> Iterator[events.Event]:
+        yield events.TextDelta(ANTWOORD)
+        yield events.Done()
+
+    stores = []
+
+    class SpyStore(tracing.TraceStore):
+        def __init__(self, enabled: bool):
+            super().__init__(enabled)
+            stores.append(self)
+
+    monkeypatch.setattr(tracing, "TraceStore", SpyStore)
+    monkeypatch.setattr(config, "LOCAL_DEBUG_TRACES", True)
+    client = make_client(tmp_path, monkeypatch, open_clients, chat_fn=chat)
+    resp = client.post("/chat", json={"message": VRAAG, "client_id": "c"})
+    assert resp.status_code == 202
+    body, _ = _poll(client, resp.json()["job_id"])
+    assert body["status"] == "done"
+
+    snapshot = json.dumps([store.snapshot() for store in stores])
+    assert VRAAG not in snapshot
+    assert ANTWOORD not in snapshot

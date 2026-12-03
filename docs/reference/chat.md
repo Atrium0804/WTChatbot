@@ -3,11 +3,11 @@
 > [!WARNING]
 > Deze pagina is door AI gegenereerd en nog niet door een mens gereviewd.
 
-Exacte details van het `app/chat/`-package: de v2-gespreksloop — turn-loop, fasen, de sturende systeemprompt van de enkele agent en zijn tools (v2-2 #169, v2-5 #172). Zie ook de [componentkaart](../explanation/componentkaart.md), [ADR-0011](../adr/0011-v2-een-agent-app-zijdse-orkestratie.md) en [GLOSSARY.md](../../GLOSSARY.md).
+Exacte details van het `app/chat/`-package: de v2-gespreksloop — turn-loop, fasen, de sturende systeemprompt van de enkele agent, zijn tools en de conversation-store (v2-2 #169, v2-5 #172, v2-6 #173). Zie ook de [componentkaart](../explanation/componentkaart.md), [ADR-0011](../adr/0011-v2-een-agent-app-zijdse-orkestratie.md) en [GLOSSARY.md](../../GLOSSARY.md).
 
 ## Doel
 
-Het `chat`-package is het v2-gesprekcomponent uit de componentkaart: de app-zijdse turn-loop die de provider-neutrale `chat(system, turns, tools)` aanroept, de eigen events consumeert, tool-aanroepen zelf uitvoert en de resultaten terug het gesprek in stuurt — begrensd door het iteratieplafond. Sinds v2-5 (#172) hoort daar ook de **sturende systeemprompt** van de enkele agent bij, plus de **tools** die de agent aanroept (corpus-tools over de FTS5-index + `bereken_verzet`). Per-expert-prompts zijn in v2 geen platform-agents meer; de router-/expert-sturing is gedestilleerd in één promptbestand.
+Het `chat`-package is het v2-gesprekcomponent uit de componentkaart: de app-zijdse turn-loop die de provider-neutrale `chat(system, turns, tools)` aanroept, de eigen events consumeert, tool-aanroepen zelf uitvoert en de resultaten terug het gesprek in stuurt — begrensd door het iteratieplafond. Sinds v2-5 (#172) hoort daar ook de **sturende systeemprompt** van de enkele agent bij, plus de **tools** die de agent aanroept (corpus-tools over de FTS5-index + `bereken_verzet`). Per-expert-prompts zijn in v2 geen platform-agents meer; de router-/expert-sturing is gedestilleerd in één promptbestand. Sinds v2-6 (#173) bewaart de **conversation-store** alle beurten van een gesprek in de eigen SQLite, zodat vervolgvragen context behouden zonder enige platformconversatie-id.
 
 ## Publieke interface
 
@@ -41,6 +41,17 @@ Het `chat`-package is het v2-gesprekcomponent uit de componentkaart: de app-zijd
 | `PHASE_LEES` / `PHASE_ZOEK` / `PHASE_TOOL` / `PHASE_VERZET` / `PHASE_OPSTELLEN` / `PHASE_KLAAR` / `PHASE_FOUT` | fase-teksten voor de GUI |
 | `phase_for_event(event)` | `Event -> str` | Map één turn-loop-event naar de fase; corpus-tools → `PHASE_ZOEK`, `bereken_verzet` → `PHASE_VERZET` |
 
+### `chat.conversation_store` (#173)
+
+| Functie | Signatuur | Betekenis |
+| --- | --- | --- |
+| `init_db` | `(db_path) -> None` | Maak de `conversation_turns`-tabel (idempotent, `CREATE TABLE IF NOT EXISTS`) |
+| `save_turn` | `(db_path, conversation_id, *, question, answer) -> None` | Sla één beurt op; `seq` loopt per conversatie op en maakt de volgorde deterministisch |
+| `turns` | `(db_path, conversation_id) -> list[dict]` | De beurten van een conversatie als `{question, answer}`, oudste eerst |
+| `purge_old` | `(db_path, retention_days) -> int` | Verwijder gesprekken waarvan de laatste beurt ouder is dan de retentie; geef het aantal verwijderde beurten terug |
+
+De store deelt de SQLite-database van de feedback-store (`DATABASE_PATH`) en volgt hetzelfde patroon (opslag, purge, geen content in traces). De purge is op **gespreksniveau**: een actief gesprek behoudt zijn eerdere beurten, een gesprek met geen enkele beurt binnen de retentie verdwijnt geheel.
+
 ## Hoe het werkt
 
 ```mermaid
@@ -52,12 +63,14 @@ flowchart LR
     TOOLS -->|zoek_*| FTS[(knowledge/ FTS5-index)]
     TOOLS -->|bereken_verzet| DOMAIN[domain/verzet_tool.py<br/>deterministische kern]
     LOOP -->|events| PHASES[chat/phases.py<br/>fase per event]
+    WEB -->|eerdere beurten| STORE[(chat/conversation_store.py<br/>SQLite, #173)]
 ```
 
 1. **Systeemprompt** — `chat/prompts/agent-system.md` is de ene sturende prompt (gedestilleerd uit `scripts/prompts/` v1: `_shared.md` + router + experts). Prompt steering wijst per vraagtype de juiste corpus-tool aan volgens de bronvolgorde: KNWU-vragen alleen `zoek_knwu`, regio-vragen eerst `zoek_regio` met fallback `zoek_knwu`, clubvragen alleen `zoek_club`, wijzigingsvragen alleen `zoek_archief` (nooit bij actuele vragen). Websearch-vragen krijgen in fase 1 een uitleg in plaats van een zoekresultaat.
 2. **Tools** — `chat/tools.py` definieert de specs en voert ze uit: de `zoek_*`-tools halen treffers op via `knowledge/search.py` over de FTS5-index (`KNOWLEDGE_DB_PATH`, opgebouwd uit `KNOWLEDGE_CORPUS_ROOT`); `bereken_verzet` delegateert naar `domain/verzet_tool.py` (gedeeld met de v1-flow, hergebruik van de deterministische kern `domain/verzet_advies.py`). Toolresultaten zijn JSON; fouten gaan als `{"error": ...}` terug het gesprek in.
 3. **Turn-loop** — `run_turn` stuurt system-prompt + turns + tool-specs naar de adapter, voert `ToolCall`s zelf uit via `execute_tool` en herhaalt tot `Done`/`Error`, maximaal `TURN_MAX_ITERATIONS` chat-calls.
 4. **Fasen** — elke event wordt gemapt naar een fase-tekst; `web/main.py` zet die in `job["phase"]` en de GUI pollt `/chat/status` zoals in v1.
+5. **Conversation-store (#173)** — `web/main.py` slaat na elke geslaagde v2-beurt de vraag + het (van `[BRONCONFLICT]`-markers gezuiverde) antwoord op via `save_turn` en geeft vóór de beurt de eerdere beurten uit `turns` mee als `UserTurn`/`AssistantTurn`. Vervolgvragen houden daarmee context, ook na herstart van de app — er is geen platformconversatie-id nodig. Bij `FLOW=v2` initialiseert en purgt `create_app` de store bij het opstarten.
 
 ## Configuratie
 
@@ -67,8 +80,9 @@ flowchart LR
 | `TURN_MAX_ITERATIONS` | `5` | Iteratieplafond per beurt (aantal chat()-calls incl. tool-rondes) |
 | `KNOWLEDGE_DB_PATH` | `app/data/knowledge-fts.db` | Pad van de FTS5-index-database |
 | `KNOWLEDGE_CORPUS_ROOT` | `knowledge-documents/` naast `app/` | Corpus-root; in docker `/srv/knowledge-documents` (read-only mount) |
+| `CONVERSATION_RETENTION_DAYS` | `30` | Retentie van de conversation-store; daarna purge op gespreksniveau (#173) |
 
-Bij `FLOW=v2` bouwt `create_app` bij het opstarten de FTS5-index op via `knowledge.index.ensure_index` (herindexeert alleen als de vingerafdruk wijkt).
+Bij `FLOW=v2` bouwt `create_app` bij het opstarten de FTS5-index op via `knowledge.index.ensure_index` (herindexeert alleen als de vingerafdruk wijkt) en initialiseert én purgt het de conversation-store (`chat.conversation_store`, zelfde databasebestand als de feedback-store).
 
 ## Tests
 
@@ -77,10 +91,11 @@ Bij `FLOW=v2` bouwt `create_app` bij het opstarten de FTS5-index op via `knowled
 | `app/tests/test_turn_loop.py` | tool-loop, iteratieplafond, fasen uit eigen events, foutpaden — via de fake adapter, geen netwerk |
 | `app/tests/test_phases.py` | fase-mapping per event-type |
 | `app/tests/test_agent_tools.py` | #172: tool-specs, corpus-scoping per `zoek_*`, `bereken_verzet` rekenkundig correct via de tool, bronvolgorde via gescripte tool-calls (regio→knwu-fallback, archief alleen bij wijzigingsvragen, websearch-uitleg), sturende-prompt-inhoud, smoke-test tegen het echte model (`SMOKE=1 pytest -m smoke`) |
-| `app/tests/test_flow_v2.py` | HTTP-seam: v2-flow met corpus-tool en verzet-tool via de fake adapter, fasen in `/chat/status`, v1 ongestoord |
+| `app/tests/test_conversation_store.py` | #173: opslag en volgorde van beurten, purge op gespreksniveau, idempotente init — feedback-store-testpatroon |
+| `app/tests/test_flow_v2.py` | HTTP-seam: v2-flow met corpus-tool en verzet-tool via de fake adapter, fasen in `/chat/status`, vervolgvragen met eerdere beurten uit de store, geschiedenis na herstart, geen gespreksinhoud in traces, v1 ongestoord |
 
 ```bash
-.venv\Scripts\python -m pytest app/tests/test_agent_tools.py app/tests/test_flow_v2.py app/tests/test_turn_loop.py -q
+.venv\Scripts\python -m pytest app/tests/test_agent_tools.py app/tests/test_conversation_store.py app/tests/test_flow_v2.py app/tests/test_turn_loop.py -q
 ```
 
 ## Zie ook
@@ -89,4 +104,4 @@ Bij `FLOW=v2` bouwt `create_app` bij het opstarten de FTS5-index op via `knowled
 - [Knowledge reference — FTS5-index en `knowledge/search.py`](knowledge.md)
 - [Verzetadvies reference — `domain/verzet_tool.py` en `bereken_verzet`](verzetadvies.md)
 - [ADR-0011 — v2, app-zijdse orkestratie](../adr/0011-v2-een-agent-app-zijdse-orkestratie.md)
-- [GLOSSARY.md](../../GLOSSARY.md) — termen als *turn-loop*, *sturende systeemprompt*, *corpus-tool*, *bronvolgorde*, *fase*
+- [GLOSSARY.md](../../GLOSSARY.md) — termen als *turn-loop*, *sturende systeemprompt*, *corpus-tool*, *bronvolgorde*, *fase*, *conversation-store*

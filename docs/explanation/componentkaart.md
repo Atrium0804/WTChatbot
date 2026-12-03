@@ -39,7 +39,7 @@ flowchart LR
 
 - **v1:** geen eigen module — gesprek wordt beheerd door Mistral (`conversation_id`); fasen (`phases.py`) mappen platform-SSE-events; `context.py` injecteert contextregels.
 - **v2:** wordt de kern: eigen turn-loop (system-prompt, turns, tools, max. iteraties), conversation-store (volledige turns in SQLite, 30-dagen purge — ADR-0011), fasen ontleend aan eigen events i.p.v. provider-events.
-- **v2-verdict: rebuild.** Sinds #169 (tracer bullet) bestaan `turn_loop.py` (tool-loop + iteratieplafond), `phases.py` (fasen uit eigen events) en `agent.py` + `prompts/agent-system.md`; sinds v2-5 (#172) is dat de **sturende systeemprompt** (gedestilleerd uit de v1 router-/expert-prompts) en `tools.py` met de tools van de enkele agent: corpus-tools `zoek_knwu`/`zoek_regio`/`zoek_club`/`zoek_archief` over de FTS5-index (prompt steering volgens de bronvolgorde) plus `bereken_verzet`. De conversation-store volgt in v2-6 (#173). Details: [reference/chat.md](../reference/chat.md).
+- **v2-verdict: rebuild.** Sinds #169 (tracer bullet) bestaan `turn_loop.py` (tool-loop + iteratieplafond), `phases.py` (fasen uit eigen events) en `agent.py` + `prompts/agent-system.md`; sinds v2-5 (#172) is dat de **sturende systeemprompt** (gedestilleerd uit de v1 router-/expert-prompts) en `tools.py` met de tools van de enkele agent: corpus-tools `zoek_knwu`/`zoek_regio`/`zoek_club`/`zoek_archief` over de FTS5-index (prompt steering volgens de bronvolgorde) plus `bereken_verzet`. Sinds v2-6 (#173) bewaart `conversation_store.py` de volledige beurten van een gesprek in de eigen SQLite (purge op gespreksniveau onder de 30-dagen-retentie); de turn-loop krijgt eerdere beurten uit de store mee, zodat vervolgvragen context behouden zonder platformconversatie-id. Details: [reference/chat.md](../reference/chat.md).
 
 ### `app/llm/` — LLM-aansluiting
 
@@ -56,7 +56,7 @@ flowchart LR
 ### `app/feedback/` — logging en tracking
 
 - **v1:** `store.py` (SQLite-feedback, alleen content bij duim-omlaag, retentie/purge), `tracing.py` (content-vrije routing-traces).
-- **v2:** conversation-store met volledige turns (privacy: zelfde 30-dagen-afspraak,notitie in de UI bijwerken) en performance-tracking per turn: duur van intake, LLM-calls en tools, plus aantal calls/tokens en route (#162 besluit 7).
+- **v2:** performance-tracking per turn: duur van intake, LLM-calls en tools, plus aantal calls/tokens en route (#162 besluit 7). De gesprekshistorie zelf staat sinds v2-6 (#173) in de conversation-store van `chat/` (zelfde SQLite-bestand, purge-patroon en 30-dagen-afspraak; privacy-notitie in de UI bij de cutover bijgewerkt).
 - **v2-verdict: verbeteren.**
 
 ### `app/static/` — GUI/PWA

@@ -51,6 +51,7 @@ from web import phases
 from feedback import store
 from feedback import tracing
 from chat import agent as chat_agent
+from chat import conversation_store
 from chat import phases as chat_phases
 from chat import tools as chat_tools
 from chat import turn_loop
@@ -185,6 +186,10 @@ def create_app(
     knowledge_db = knowledge_db_path or config.KNOWLEDGE_DB_PATH
     if config.FLOW == "v2":
         knowledge_index.ensure_index(knowledge_db, config.KNOWLEDGE_CORPUS_ROOT)
+        # v2-6 (#173): conversation-store voor de volledige gesprekshistorie,
+        # zelfde DB en purge-patroon als de feedback-store (30-dagen-retentie).
+        conversation_store.init_db(db)
+        conversation_store.purge_old(db, config.CONVERSATION_RETENTION_DAYS)
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
@@ -222,7 +227,10 @@ def create_app(
 
     def _record_turn(conversation_id: str, message: str, answer: str) -> str:
         """[BRONCONFLICT]-markers als feedback opslaan en de turn in de
-        feedbackgeschiedenis bewaren; geef het antwoord zonder markers terug."""
+        feedbackgeschiedenis bewaren; geef het antwoord zonder markers terug.
+        Bij FLOW=v2 gaat dezelfde beurt (vraag + gemarkeerd-gezuiverd antwoord)
+        ook in de conversation-store (v2-6, #173): de v1-flow slaat gespreksinhoud
+        ongewijzigd alleen bij duim-omlaag op."""
         answer, bronconflicts = split_bronconflict_markers(answer)
         for marker in bronconflicts:
             store.save_feedback(
@@ -235,6 +243,10 @@ def create_app(
             conversation_id, deque(maxlen=config.FEEDBACK_HISTORY_TURNS)
         )
         turns.append({"question": message, "answer": answer})
+        if config.FLOW == "v2":
+            conversation_store.save_turn(
+                db, conversation_id, question=message, answer=answer
+            )
         return answer
 
     def _accept_lookup_turn(
@@ -522,11 +534,18 @@ def create_app(
                 user_message = context.add_context(
                     message, lookups.verzet_offer_context(turn.verzet_offer)
                 )
+            # v2-6 (#173): eerdere beurten van dit gesprek komen uit de eigen
+            # conversation-store (vraag + antwoord, oudste eerst) — vervolgvragen
+            # behouden context zonder enige platformconversatie-id.
+            history: list[llm_events.Turn] = []
+            for saved in conversation_store.turns(db, conversation_id):
+                history.append(llm_events.UserTurn(saved["question"]))
+                history.append(llm_events.AssistantTurn(saved["answer"]))
             result = await run_in_threadpool(
                 turn_loop.run_turn,
                 chat_fn_v2,
                 system=system,
-                turns=[llm_events.UserTurn(user_message)],
+                turns=[*history, llm_events.UserTurn(user_message)],
                 tools=v2_tools,
                 execute_tool=execute_tool,
                 max_iterations=config.TURN_MAX_ITERATIONS,

@@ -314,6 +314,9 @@ Eén bericht in de stream. In de provider-neutrale v2-interface (`chat(...) -> I
 **Gespreksgeschiedenis**:
 De eerdere berichten van een gesprek die bij elke call worden meegestuurd, zodat het model op volgvragen kan ingaan. In v1 bewaart Mistral deze (conversation_id); v2 bewaart de turns in de eigen SQLite-database (ADR-0011).
 
+**Conversation-store (v2)**:
+De eigen SQLite-opslag van alle beurten van een gesprek (`app/chat/conversation_store.py`, #173), onder de 30-dagen-retentie met purge op gespreksniveau. Levert de **gespreksgeschiedenis** voor vervolgvragen en vervangt daarmee de platformconversatie-id van v1.
+
 **Prompt caching**:
 Herhaalde invoer (system prompt, documenten) door de provider maar één keer laten verwerken; goedkoper en sneller. In deze app via `PROMPT_CACHE_KEY`.
 

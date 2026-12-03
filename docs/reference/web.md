@@ -25,7 +25,7 @@ Het `web`-package is de HTTP-laag van de app: FastAPI-proxy die `/chat`, `/chat/
 
 | Parameter | Betekenis |
 | --- | --- |
-| `db_path` | SQLite-pad van de feedback-store (default `DATABASE_PATH`) |
+| `db_path` | SQLite-pad van de feedback-store en de conversation-store (default `DATABASE_PATH`) |
 | `today` | datumfunctie (testdubbel) |
 | `v2_chat_fn` | provider-adapter voor de v2-flow (tests injecteren hier de fake adapter); zonder key de echte Mistral-adapter, anders `llm.fake.demo_adapter()` |
 | `knowledge_db_path` | override voor `KNOWLEDGE_DB_PATH` (tests); bij `FLOW=v2` bouwt `create_app` de FTS5-index op via `knowledge.index.ensure_index` |
@@ -40,9 +40,10 @@ Het `web`-package is de HTTP-laag van de app: FastAPI-proxy die `/chat`, `/chat/
 | `KNOWLEDGE_DB_PATH` | `app/data/knowledge-fts.db` | FTS5-index-database van de corpus-tools (#172) |
 | `KNOWLEDGE_CORPUS_ROOT` | `knowledge-documents/` naast `app/` | corpus-root; in docker `/srv/knowledge-documents` (read-only mount in `docker-compose.yml`) |
 | `MISTRAL_API_KEY` / `MISTRAL_AGENT_ID` / `MISTRAL_AGENT_ID_*` | leeg | v1 platform-flow; leeg = stub-mode |
-| `DATABASE_PATH` | `app/data/wtchat.db` | feedback-store |
+| `DATABASE_PATH` | `app/data/wtchat.db` | feedback-store én conversation-store (v2-6, #173) |
 | `RATE_LIMIT_PER_HOUR` | `20` | rate limiter per `client_id` |
 | `FEEDBACK_RETENTION_DAYS` | `30` | retentie/purge van feedback |
+| `CONVERSATION_RETENTION_DAYS` | `30` | retentie/purge van de conversation-store, op gespreksniveau (#173) |
 
 Zie `.env example` in de repo-root voor de volledige lijst.
 
@@ -61,7 +62,7 @@ flowchart LR
 ```
 
 1. **Pre-check (0 LLM-calls)** — `lookups.recognize_turn` herkent de beurt: complete lookup → direct `bypass`-antwoord (200, in v2 met `route: "bypass"`); onvolledige lookup → `aanvulling` (200); anders 202 + job.
-2. **Background job** — `_run_chat_job_v2` draait `turn_loop.run_turn` off-loop met de sturende systeemprompt (`chat/agent.py` + taalniveau-contextregel), de tools (`chat/tools.tool_specs()`) en `chat_tools.execute_tool` als executor (FTS5-index via `KNOWLEDGE_DB_PATH`, `bereken_verzet` via `domain/verzet_tool.py`). Tool-aanroepen worden getraceerd als `function_call` (alleen toolnaam + status + content-vrije trace-velden, #149).
+2. **Background job** — `_run_chat_job_v2` draait `turn_loop.run_turn` off-loop met de sturende systeemprompt (`chat/agent.py` + taalniveau-contextregel), de tools (`chat/tools.tool_specs()`) en `chat_tools.execute_tool` als executor (FTS5-index via `KNOWLEDGE_DB_PATH`, `bereken_verzet` via `domain/verzet_tool.py`). De eerdere beurten van het gesprek komen uit de conversation-store (`chat/conversation_store.py`, #173): elke geslaagde beurt wordt daar opgeslagen en vóór de beurt meegegeven als `UserTurn`/`AssistantTurn`, zodat vervolgvragen context behouden — ook na herstart van de app — zonder enige platformconversatie-id. Tool-aanroepen worden getraceerd als `function_call` (alleen toolnaam + status + content-vrije trace-velden, #149).
 3. **Fasen** — de events van de turn-loop gaan via `chat/phases.py` naar `job["phase"]`; `/chat/status` leest ze zoals in v1. Een gefaalde beurt eindigt in `status: "error"` met een nette foutmelding.
 
 De v1-flow (`FLOW=v1`) draait ongestoord door hetzelfde bestand: intake + Mistral-agents + handoffs, met `web/function_calls.py` als function-call-lus (gedeelde tool-uitvoering in `domain/verzet_tool.py`).
@@ -70,7 +71,8 @@ De v1-flow (`FLOW=v1`) draait ongestoord door hetzelfde bestand: intake + Mistra
 
 | Bestand | Dekt |
 | --- | --- |
-| `app/tests/test_flow_v2.py` | HTTP-seam voor FLOW=v2: bypass/aanvulling als 0-call 200, turn-loop via 202+status, corpus-tool en `bereken_verzet` via de fake adapter, fasen, foutpaden, v1 ongestoord |
+| `app/tests/test_flow_v2.py` | HTTP-seam voor FLOW=v2: bypass/aanvulling als 0-call 200, turn-loop via 202+status, corpus-tool en `bereken_verzet` via de fake adapter, fasen, foutpaden, vervolgvragen met geschiedenis uit de conversation-store, v1 ongestoord |
+| `app/tests/test_conversation_store.py` | #173: de conversation-store zelf (zie [chat.md](chat.md)) |
 | `app/tests/test_app.py`, `test_routecontract.py`, `test_intake.py`, `test_function_calls.py`, `test_mistral_client.py`, `test_tracing.py`, `test_debug_panel.py`, `test_context.py` | v1-routes, routecontract, intake, function-calls, Mistral-client, tracing, debug-paneel, contextregels |
 | `app/tests/test_agent_tools.py` | de v2-tools zelf (zie [chat.md](chat.md)) |
 

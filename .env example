@@ -28,3 +28,7 @@ RATE_LIMIT_PER_HOUR=
 # corpus read-only gemount en staat KNOWLEDGE_CORPUS_ROOT op /srv/knowledge-documents
 # KNOWLEDGE_DB_PATH=app/data/knowledge-fts.db
 # KNOWLEDGE_CORPUS_ROOT=knowledge-documents
+
+# v2 conversation-store (v2-6, #173): volledige beurten in de eigen SQLite; purge
+# op gespreksniveau onder dezelfde retentie als de feedback-store
+# CONVERSATION_RETENTION_DAYS=30

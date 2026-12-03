@@ -12,10 +12,11 @@ bypass (alleen een aangevulde onvolledige lookup), direct-to-expert of router,
 en een streaming Mistral-call wier SSE-events de fase in /chat/status voeden
 (web/phases.py).
 
-Met FLOW=v2 (ADR-0011, #169) draait de v2-flow: dezelfde 0-call pre-check
+Met FLOW=v2 (ADR-0011, #169/#170) draait de v2-flow: dezelfde 0-call pre-check
 (bypass direct, onvolledige lookup als aanvullingsvraag zonder intake-call),
 daarna een background job met de eigen turn-loop (chat/turn_loop.py) en een
-provider-adapter (llm/; nu de fake adapter). Fasen komen uit de eigen events
+provider-adapter (llm/; in productie de echte Mistral Chat Completions-adapter,
+zonder API-key de gescripte fake adapter). Fasen komen uit de eigen events
 (chat/phases.py); /chat en /chat/status blijven ongewijzigd.
 
 Run:  uvicorn web.main:app --host 0.0.0.0 --port 8000   (vanuit app/)
@@ -52,6 +53,7 @@ from chat import phases as chat_phases
 from chat import turn_loop
 from llm import events as llm_events
 from llm import fake as llm_fake
+from llm.mistral import adapter as llm_mistral
 
 STATIC_DIR = config.BASE_DIR / "static"
 
@@ -163,10 +165,22 @@ def create_app(
     # referentie kan een lopende chat-job door de garbage collector verdwijnen.
     background_tasks: set[asyncio.Task] = set()
     traces = tracing.TraceStore(enabled=config.LOCAL_DEBUG_TRACES)
-    # #169 v2-flow: provider-adapter voor de turn-loop (standaard de gescripte
-    # fake adapter; de echte Mistral-adapter volgt in #170). Tests kunnen via
-    # `v2_chat_fn` een eigen scripted adapter injecteren.
-    chat_fn_v2 = v2_chat_fn if v2_chat_fn is not None else llm_fake.demo_adapter()
+    # #169/#170 v2-flow: provider-adapter voor de turn-loop. In productie is dat
+    # de echte Mistral Chat Completions-adapter (#170); zonder MISTRAL_API_KEY de
+    # gescripte demo-fake (stub-mode, duidelijk gemarkeerd). Tests injecteren via
+    # `v2_chat_fn` een eigen scripted adapter en blijven zo offline.
+    if v2_chat_fn is not None:
+        chat_fn_v2 = v2_chat_fn
+    elif config.MISTRAL_API_KEY:
+        chat_fn_v2 = llm_mistral.chat_completions_adapter(
+            api_key=config.MISTRAL_API_KEY,
+            base_url=config.MISTRAL_CHAT_COMPLETIONS_URL,
+            model=config.LLM_MODEL,
+            reasoning=config.LLM_REASONING,
+            timeout=config.LLM_TIMEOUT,
+        )
+    else:
+        chat_fn_v2 = llm_fake.demo_adapter()
     v2_tools = [_tool_spec(function_calls.BEREKEN_VERZET_TOOL)]
 
     @app.middleware("http")
@@ -458,8 +472,8 @@ def create_app(
         today_date: date,
         trace: tracing.Trace,
     ) -> None:
-        """#169 v2-flow: de turn-loop draait in de app (chat/turn_loop.py) met de
-        provider-adapter (nu de fake adapter). Fasen komen uit de eigen events van
+        """#169/#170 v2-flow: de turn-loop draait in de app (chat/turn_loop.py) met de
+        provider-adapter (Mistral Chat Completions, llm/mistral/). Fasen komen uit de eigen events van
         de turn-loop (chat/phases.py); /chat/status leest ze zoals in v1. Een
         gefaalde of gestrande beurt eindigt in een nette foutmelding in de chat."""
         conversation_id = turn.conversation_id

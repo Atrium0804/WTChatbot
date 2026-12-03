@@ -66,6 +66,19 @@ TURN_MAX_ITERATIONS = int(os.environ.get("TURN_MAX_ITERATIONS", "5"))
 if TURN_MAX_ITERATIONS < 1:
     raise ValueError(f"TURN_MAX_ITERATIONS moet >= 1 zijn, niet {TURN_MAX_ITERATIONS}")
 
+# v2 LLM-adapter (ADR-0011, #170): plain Chat Completions via llm/mistral/.
+# Model en reasoning staan in de omgeving, zonder codewijziging te tunen
+# (productie: mistral-large-4 met reasoning 'low'; 'medium' is de zwaardere stand —
+# zonder reasoning_effort redeneert Mistral Large 4 op 'high', ruim een minuut trager, #144).
+LLM_MODEL = os.environ.get("LLM_MODEL", "mistral-large-4")
+LLM_REASONING = os.environ.get("LLM_REASONING", "low")
+if LLM_REASONING not in ("low", "medium"):
+    raise ValueError(f"LLM_REASONING moet 'low' of 'medium' zijn, niet {LLM_REASONING!r}")
+# Read-timeout van de streaming chat-call (connect-timeout staat vast op 10s).
+LLM_TIMEOUT = int(os.environ.get("LLM_TIMEOUT", "180"))
+if LLM_TIMEOUT < 1:
+    raise ValueError(f"LLM_TIMEOUT moet >= 1 zijn, niet {LLM_TIMEOUT}")
+
 MAX_QUESTION_LENGTH = int(os.environ.get("MAX_QUESTION_LENGTH", "1000"))
 RATE_LIMIT_PER_HOUR = int(os.environ.get("RATE_LIMIT_PER_HOUR", "20"))
 RATE_WINDOW_SECONDS = 3600

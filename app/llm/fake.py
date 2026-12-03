@@ -1,11 +1,12 @@
-"""Gescripte fake provider-adapter voor de v2-flow (#169 tracer bullet) en tests.
+"""Gescripte fake provider-adapter: testdubbel voor de v2-flow (#169/#170).
 
 Geen netwerk: een script is een reeks rondes, elke ronde een lijst events die de
 adapter bij één `chat()`-call afspeelt. Na de laatste ronde volgt een `Error`-event,
 zodat een verkeerd script in een nette fout eindigt in plaats van een lege stream.
 
 `demo_adapter()` is de adapter waarmee de v2-flow demoable is zonder echte
-provider: een vast, duidelijk gemarkeerd nep-antwoord.
+provider (stub-mode, zonder MISTRAL_API_KEY): een vast, duidelijk gemarkeerd
+nep-antwoord. De echte provider-adapter is `llm/mistral/` (#170).
 """
 
 from collections.abc import Callable, Iterable, Sequence

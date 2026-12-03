@@ -45,7 +45,7 @@ flowchart LR
 
 - **v1:** `mistral_client.py` — dunne laag over de Conversations API (streaming, function-calls, handoff-semanticiek).
 - **v2:** neutrale event-interface `chat(system, turns, tools) -> Iterator[Event]` (`TextDelta`/`ToolCall`/`Done`/`Error`) met per provider een adapter (`mistral/` eerste, `anthropic/` ná de gate). Tool-loop in de app, niet in de adapter.
-- **v2-verdict: rebuild.** Sinds #169 bestaat de provider-neutrale interface in `llm/events.py` plus de gescripte fake adapter (`llm/fake.py`, demo + testdubbel); de echte Mistral Chat Completions-adapter volgt in v2-3 (#170).
+- **v2-verdict: rebuild.** Sinds #169 bestaat de provider-neutrale interface in `llm/events.py` plus de gescripte fake adapter (`llm/fake.py`, demo + testdubbel); sinds #170 (v2-3) is de echte Mistral Chat Completions-adapter er in `llm/mistral/` (model/reasoning via `LLM_MODEL`/`LLM_REASONING` in de omgevingsconfiguratie).
 
 ### `app/knowledge/` — kennis en retrieval
 

@@ -147,83 +147,81 @@ def _index_fingerprint(corpus_root: Path, versions: dict[str, str]) -> str:
     return "|".join(parts)
 
 
-def _split_lang(tekst: str, max_len: int) -> list[str]:
-    """Hard-split een (heel lange) alinea op spaties in stukken van max. max_len."""
-    if len(tekst) <= max_len:
-        return [tekst]
-    stukken: list[str] = []
-    rest = tekst
+def _split_long(text: str, max_len: int) -> list[str]:
+    """Hard-split one (very long) paragraph at spaces into pieces of max. max_len."""
+    if len(text) <= max_len:
+        return [text]
+    pieces: list[str] = []
+    rest = text
     while len(rest) > max_len:
         cut = rest.rfind(" ", 0, max_len)
         if cut <= 0:
             cut = max_len
-        stukken.append(rest[:cut].strip())
+        pieces.append(rest[:cut].strip())
         rest = rest[cut:].strip()
     if rest:
-        stukken.append(rest)
-    return stukken
+        pieces.append(rest)
+    return pieces
 
 
 def chunk_text(content: str, max_len: int = CHUNK_MAX_LEN) -> list[tuple[str, str]]:
-    """Splits markdown in chunks: (kopjespad, chunk) per stuk.
+    """Split markdown into chunks: (kopjespad, chunk) per piece.
 
-    Alinea's worden onder het huidige kopjespad (de reeks markdown-koppen)
-    gegroepeerd; bij een kopwissel of als de chunk de max_len overschrijdt
-    wordt er een nieuwe chunk gestart. Heel lange alinea's (bv. PDF-tekst
-    zonder lege regels) worden hard op spaties gesplitst (#175). Tekst zonder
-    koppen krijgt een leeg kopjespad.
+    Paragraphs are grouped under the current heading path (the markdown
+    heading stack); a new chunk starts at a heading change or when the chunk
+    exceeds max_len. Very long paragraphs (e.g. PDF text without blank
+    lines) are hard-split at spaces (#175). Text without headings gets an
+    empty kopjespad.
     """
     heading: list[str] = []
     paragraphs: list[tuple[str, str]] = []
     buf: list[str] = []
+
+    def flush_buf() -> None:
+        if buf:
+            paragraphs.append(("›".join(heading), " ".join(buf)))
+            buf.clear()
+
     for line in content.splitlines():
         m = re.match(r"^(#{1,6})\s+(.*)", line.strip())
         if m:
-            if buf:
-                paragraphs.append(("›".join(heading), " ".join(buf)))
-                buf = []
+            flush_buf()
             level = len(m.group(1))
             heading = heading[: level - 1] + [m.group(2).strip()]
             continue
         stripped = line.strip()
         if stripped:
             buf.append(stripped)
-        elif buf:
-            paragraphs.append(("›".join(heading), " ".join(buf)))
-            buf = []
-    if buf:
-        paragraphs.append(("›".join(heading), " ".join(buf)))
+        else:
+            flush_buf()
+    flush_buf()
 
     chunks: list[tuple[str, str]] = []
-    kop = ""
-    tekst = ""
+    current_path = ""
+    text = ""
 
     def flush() -> None:
-        nonlocal tekst
-        for stuk in _split_lang(tekst, max_len):
-            chunks.append((kop, stuk))
-        tekst = ""
+        nonlocal text
+        for piece in _split_long(text, max_len):
+            chunks.append((current_path, piece))
+        text = ""
 
-    for k, alinea in paragraphs:
-        if tekst and (k != kop or len(tekst) > max_len):
+    for path, paragraph in paragraphs:
+        if text and (path != current_path or len(text) > max_len):
             flush()
-        kop = k
-        tekst = f"{tekst} {alinea}".strip()
-    if tekst:
+        current_path = path
+        text = f"{text} {paragraph}".strip()
+    if text:
         flush()
     return chunks
 
 
 def connect(db_path: str | Path) -> sqlite3.Connection:
-    """Open (en maak aan) de FTS5-index-database; herbouw het schema bij een
-    oudere versie (mist de kopjespad-kolom)."""
+    """Open (en maak aan) de FTS5-index-database met het huidige schema."""
     path = Path(db_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(path))
     conn.row_factory = sqlite3.Row
-    cols = {row[1] for row in conn.execute("PRAGMA table_info(documents)")}
-    if cols and "kopjespad" not in cols:
-        conn.execute("DROP TABLE documents")
     conn.executescript(_SCHEMA)
     return conn
 
@@ -241,6 +239,12 @@ def build_index(db_path: str | Path, corpus_root: str | Path) -> int:
 
     conn = connect(db_path)
     try:
+        # schema-migratie bij een oude index (zonder kopjespad-kolom): alleen op
+        # het schrijfpad (build), nooit in connect() — lezen mag geen tabel droppen
+        cols = {row[1] for row in conn.execute("PRAGMA table_info(documents)")}
+        if cols and "kopjespad" not in cols:
+            conn.execute("DROP TABLE documents")
+            conn.executescript(_SCHEMA)
         with conn:
             conn.execute("DELETE FROM documents")
             conn.execute("DELETE FROM index_meta")

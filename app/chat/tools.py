@@ -73,18 +73,49 @@ _QUERY_PARAMETERS = {
     "additionalProperties": False,
 }
 
+LEES_DOCUMENT = "lees_document"
+
+_DOCUMENT_PARAMETERS = {
+    "type": "object",
+    "properties": {
+        "document": {
+            "type": "string",
+            "description": "Naam (deel) van het document, bv. 'Gedragscode' — zoals in het `document`-veld van zoek-treffers.",
+        },
+        "corpus": {
+            "type": "string",
+            "enum": ["knwu", "regio", "club", "archief"],
+            "description": "Optioneel: zoek alleen binnen dit corpus.",
+        },
+    },
+    "required": ["document"],
+    "additionalProperties": False,
+}
+
 
 def tool_names() -> list[str]:
     """Namen van alle tools van de agent, in spec-volgorde."""
-    return [*ZOEK_TOOLS, verzet_tool.BEREKEN_VERZET]
+    return [*ZOEK_TOOLS, LEES_DOCUMENT, verzet_tool.BEREKEN_VERZET]
 
 
 def tool_specs() -> list[ToolSpec]:
-    """De tool-definities van de enkele agent: vier corpus-tools + bereken_verzet."""
+    """De tool-definities van de enkele agent: vier corpus-tools + lees_document + bereken_verzet."""
     specs = [
         ToolSpec(name=name, description=description, parameters=_QUERY_PARAMETERS)
         for name, (_fn, description) in ZOEK_TOOLS.items()
     ]
+    specs.append(
+        ToolSpec(
+            name=LEES_DOCUMENT,
+            description=(
+                "Lees ALLE secties/chunks van één document in één keer (#176). "
+                "Gebruik dit als een zoekopdracht een document oplevert waarvan je de "
+                "hele inhoud nodig hebt (bv. alle kopjes van de gedragscode), in plaats "
+                "van per sectie te blijven zoeken."
+            ),
+            parameters=_DOCUMENT_PARAMETERS,
+        )
+    )
     specs.append(
         ToolSpec(
             name=verzet_tool.BEREKEN_VERZET,
@@ -151,6 +182,46 @@ def _execute_zoek(
     return ToolOutcome(_json(payload), "ok")
 
 
+def _execute_lees_document(arguments: dict, db_path: str | Path) -> ToolOutcome:
+    """Voer `lees_document` uit: alle chunks van één document (#176-E)."""
+    document = arguments.get("document")
+    if not isinstance(document, str) or not document.strip():
+        return ToolOutcome(
+            _json({"error": "Argument 'document' ontbreekt of is leeg bij tool 'lees_document'."}),
+            "invalid_input",
+        )
+    corpus = arguments.get("corpus")
+    if corpus is not None and (not isinstance(corpus, str) or corpus not in search.CORPORA):
+        return ToolOutcome(
+            _json({"error": f"Argument 'corpus' moet een van {list(search.CORPORA)} zijn."}), "invalid_input"
+        )
+    try:
+        chunks = search.document_chunks(db_path, document.strip(), corpus=corpus)
+    except ValueError as exc:
+        return ToolOutcome(_json({"error": str(exc)}), "invalid_input")
+    payload: dict = {
+        "tool": LEES_DOCUMENT,
+        "document": document.strip(),
+        "n_chunks": len(chunks),
+        "chunks": [
+            {
+                "corpus": c.corpus,
+                "document": c.document,
+                "version": c.version,
+                "kopjespad": c.kopjespad,
+                "content": c.snippet,
+            }
+            for c in chunks
+        ],
+    }
+    if not chunks:
+        payload["note"] = (
+            "Geen document gevonden met die naam. Gebruik de `document`-waarde uit een "
+            "zoek-treffer, of zoek eerst met een zoek_*-tool."
+        )
+    return ToolOutcome(_json(payload), "ok")
+
+
 def execute_tool(
     call: ToolCall,
     *,
@@ -174,6 +245,13 @@ def execute_tool(
             outcome = ToolOutcome(_json({"error": str(exc)}), "invalid_input")
         else:
             outcome = _execute_zoek(call.name, fn, arguments, db_path)
+    elif call.name == LEES_DOCUMENT:
+        try:
+            arguments = parse_tool_arguments(call.arguments)
+        except ValueError as exc:
+            outcome = ToolOutcome(_json({"error": str(exc)}), "invalid_input")
+        else:
+            outcome = _execute_lees_document(arguments, db_path)
     elif call.name == verzet_tool.BEREKEN_VERZET:
         res = verzet_tool.execute(call.arguments, year=year, rules=rules)
         outcome = ToolOutcome(res.result, res.status, res.trace_input, res.trace_outcome)

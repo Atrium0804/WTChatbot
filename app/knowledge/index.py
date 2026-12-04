@@ -30,7 +30,8 @@ _SKIP_DIRS = {"review"}
 
 # Versie van het index-schema; bij wijziging wordt de index opnieuw opgebouwd
 # (een bestaande db zonder deze key of met een oude waarde forceert een rebuild).
-SCHEMA_VERSION = "2"
+# v3 (#176): kopjespad is een geïndexeerde FTS5-kolom (was UNINDEXED).
+SCHEMA_VERSION = "3"
 
 # Maximale chunk-lengte bij het indexeren (#175): documenten worden per
 # kopjespad in stukken van rond deze lengte gesplitst, zodat een FTS5-treffer
@@ -43,7 +44,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS documents USING fts5(
     corpus UNINDEXED,
     document UNINDEXED,
     version UNINDEXED,
-    kopjespad UNINDEXED,
+    kopjespad,
     content
 );
 CREATE TABLE IF NOT EXISTS index_meta (
@@ -250,10 +251,18 @@ def build_index(db_path: str | Path, corpus_root: str | Path) -> int:
 
     conn = connect(db_path)
     try:
-        # schema-migratie bij een oude index (zonder kopjespad-kolom): alleen op
-        # het schrijfpad (build), nooit in connect() — lezen mag geen tabel droppen
+        # schema-migratie bij een oude index: alleen op het schrijfpad (build),
+        # nooit in connect() — lezen mag geen tabel droppen. Droppen als de
+        # kolom ontbreekt (#175) of als de opgeslagen schema_version afwijkt
+        # (#176: kopjespad UNINDEXED -> INDEXED forceert rebuild).
         cols = {row[1] for row in conn.execute("PRAGMA table_info(documents)")}
-        if cols and "kopjespad" not in cols:
+        old_schema = None
+        if cols:
+            row = conn.execute(
+                "SELECT value FROM index_meta WHERE key = 'schema_version'"
+            ).fetchone()
+            old_schema = row[0] if row else None
+        if cols and ("kopjespad" not in cols or old_schema != SCHEMA_VERSION):
             conn.execute("DROP TABLE documents")
             conn.executescript(_SCHEMA)
         with conn:

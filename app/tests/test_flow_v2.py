@@ -209,7 +209,7 @@ def test_v2_agent_gebruikt_corpus_tools_uit_eigen_fts5_index(tmp_path, monkeypat
     def script(system: str, turns: Sequence[events.Turn], tools: Sequence[events.ToolSpec]) -> Iterator[events.Event]:
         seen_systems.append(system)
         names = [t.name for t in tools]
-        assert names == ["zoek_knwu", "zoek_regio", "zoek_club", "zoek_archief", "bereken_verzet"]
+        assert names == ["zoek_knwu", "zoek_regio", "zoek_club", "zoek_archief", "lees_document", "bereken_verzet"]
         if len(turns) == 1:
             yield events.ToolCall("z1", "zoek_knwu", '{"query": "verzekering KNWU wedstrijd verplicht"}')
             time.sleep(0.3)  # laat de poll de zoek-fase zien

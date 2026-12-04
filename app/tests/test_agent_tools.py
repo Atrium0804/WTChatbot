@@ -69,15 +69,16 @@ def _run_tool(db: Path, call: events.ToolCall) -> str:
 # --- tool-specs ------------------------------------------------------------
 
 
-def test_tool_specs_bevatten_vier_corpus_tools_en_bereken_verzet():
+def test_tool_specs_bevatten_vier_corpus_tools_lees_document_en_bereken_verzet():
     specs = chat_tools.tool_specs()
     names = [spec.name for spec in specs]
-    assert names == ["zoek_knwu", "zoek_regio", "zoek_club", "zoek_archief", "bereken_verzet"]
+    assert names == ["zoek_knwu", "zoek_regio", "zoek_club", "zoek_archief", "lees_document", "bereken_verzet"]
     assert list(chat_tools.tool_names()) == names  # tool_names is consistent met de specs
     for spec in chat_tools.tool_specs()[:4]:
         assert spec.parameters["required"] == ["query"]
         assert spec.parameters["properties"]["query"]["type"] == "string"
-    assert "birth_year" in chat_tools.tool_specs()[4].parameters["required"]
+    assert chat_tools.tool_specs()[4].parameters["required"] == ["document"]  # lees_document (#176)
+    assert "birth_year" in chat_tools.tool_specs()[5].parameters["required"]
 
 
 def test_elke_zoek_tool_beschrijft_zijn_bronvolgorde():
@@ -127,6 +128,26 @@ def test_zoek_tool_foutpaden(fts_db):
 def test_zoek_tool_beperkt_limit(fts_db):
     result = json.loads(_run_tool(fts_db, _call("zoek_knwu", '{"query": "verzet", "limit": 99}')))
     assert len(result["hits"]) <= chat_tools.MAX_HITS_PER_QUERY
+
+
+# --- lees_document (#176-E) --------------------------------------------------
+
+
+def test_lees_document_geeft_alle_chunks(fts_db):
+    assert chat_tools.LEES_DOCUMENT in chat_tools.tool_names()
+    result = json.loads(_run_tool(fts_db, _call("lees_document", '{"document": "TITEL_20 - HOOFDSTUK 1"}')))
+    assert result["tool"] == "lees_document"
+    assert result["n_chunks"] >= 1
+    assert result["chunks"][0]["document"] == "TITEL_20 - HOOFDSTUK 1.md"
+    assert any("5,90" in c["content"] for c in result["chunks"])
+    assert all("kopjespad" in c for c in result["chunks"])
+
+
+def test_lees_document_corpus_filter_en_foutpaden(fts_db):
+    gefilterd = json.loads(_run_tool(fts_db, _call("lees_document", '{"document": "TITEL_20", "corpus": "club"}')))
+    assert gefilterd["n_chunks"] == 0 and "note" in gefilterd
+    assert "error" in json.loads(_run_tool(fts_db, _call("lees_document", '{}')))
+    assert "error" in json.loads(_run_tool(fts_db, _call("lees_document", '{"document": "x", "corpus": "onbekend"}')))
 
 
 # --- bereken_verzet als tool van de ene agent ------------------------------
@@ -276,7 +297,7 @@ def test_websearch_vraag_krijgt_uitleg_zonder_tool(fts_db):
 
 def test_systeemprompt_bevat_sturing_naar_alle_tools_en_bronvolgorde():
     prompt = chat_agent.system_prompt()
-    for name in ("zoek_knwu", "zoek_regio", "zoek_club", "zoek_archief", "bereken_verzet"):
+    for name in ("zoek_knwu", "zoek_regio", "zoek_club", "zoek_archief", "lees_document", "bereken_verzet"):
         assert name in prompt
     # bronvolgorde
     assert "ALLEEN `zoek_knwu`" in prompt

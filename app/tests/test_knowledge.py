@@ -114,6 +114,38 @@ def test_review_map_wordt_niet_geindexeerd(corpus_dir: Path, db_path: Path):
     assert hits == []
 
 
+def test_kopjespad_is_indexed_in_schema(corpus_dir: Path, db_path: Path):
+    """#176-E: kopjespad moet een geïndexeerde FTS5-kolom zijn (schema versie 3)."""
+    index.build_index(db_path, corpus_dir)
+    import sqlite3
+
+    conn = sqlite3.connect(str(db_path))
+    sql = conn.execute("SELECT sql FROM sqlite_master WHERE name='documents'").fetchone()[0]
+    meta = dict(conn.execute("SELECT key, value FROM index_meta").fetchall())
+    conn.close()
+    assert "kopjespad UNINDEXED" not in sql, "kopjespad moet INDEXED zijn (#176)"
+    assert "kopjespad" in sql
+    assert meta.get("schema_version") == "3"
+
+
+def test_document_chunks_geeft_alle_chunks_van_document(tmp_path: Path, db_path: Path):
+    """#176-E: document_chunks geeft alle chunks van één document terug."""
+    root = tmp_path / "knowledge-documents"
+    club = root / "club"
+    club.mkdir(parents=True)
+    lange_tekst = "# Gedragscode\n\n" + "\n\n".join(
+        f"## Sectie {i}\n\n" + ("tekst " * 200) for i in range(1, 6)
+    )
+    (club / "Gedragscode.md").write_text(lange_tekst, encoding="utf-8")
+    (root / "versions.json").write_text(json.dumps({}), encoding="utf-8")
+    index.build_index(db_path, root)
+    chunks = search.document_chunks(db_path, "Gedragscode")
+    assert len(chunks) > 1, "een lang document moet in meerdere chunks gesplitst zijn"
+    assert all(c.document == "Gedragscode.md" for c in chunks)
+    secties = {c.kopjespad for c in chunks}
+    assert any("Sectie 3" in s for s in secties)
+
+
 def test_archief_corpus_uit_archive_map(tmp_path: Path, db_path: Path):
     """#177-H: in de repo heet de archief-map `archive`; corpus `archief` moet die indexeren."""
     root = tmp_path / "knowledge-documents"

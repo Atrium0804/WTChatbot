@@ -228,3 +228,57 @@ def zoek_club(db_path: str | Path, query: str, *, limit: int = 10) -> list[Searc
 def zoek_archief(db_path: str | Path, query: str, *, limit: int = 10) -> list[SearchHit]:
     """Zoek in het archief (oude versies van KNWU-documenten)."""
     return search_corpus(db_path, "archief", query, limit=limit)
+
+
+def document_chunks(
+    db_path: str | Path,
+    document: str,
+    *,
+    corpus: str | None = None,
+    limit: int = 100,
+) -> list[SearchHit]:
+    """Geef alle chunks van één document terug (#176-E, tool `lees_document`).
+
+    `document` matcht als substring van de documentnaam (bv. "Gedragscode"),
+    optioneel binnen één `corpus`. Geeft de chunks in documentvolgorde.
+    """
+    conn = connect(db_path)
+    try:
+        if corpus is not None:
+            if corpus not in CORPORA:
+                raise ValueError(f"onbekend corpus: {corpus!r}; kies uit {CORPORA}")
+            rows = conn.execute(
+                """
+                SELECT corpus, document, version, kopjespad, content, 0.0 AS rank
+                FROM documents
+                WHERE document LIKE ? ESCAPE '\\' AND corpus = ?
+                ORDER BY rowid
+                LIMIT ?
+                """,
+                (f"%{_like_escape(document)}%", corpus, limit),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT corpus, document, version, kopjespad, content, 0.0 AS rank
+                FROM documents
+                WHERE document LIKE ? ESCAPE '\\'
+                ORDER BY rowid
+                LIMIT ?
+                """,
+                (f"%{_like_escape(document)}%", limit),
+            ).fetchall()
+    finally:
+        conn.close()
+
+    return [
+        SearchHit(
+            corpus=row["corpus"],
+            document=row["document"],
+            version=row["version"],
+            snippet=row["content"].strip(),
+            rank=row["rank"],
+            kopjespad=row["kopjespad"] or "",
+        )
+        for row in rows
+    ]

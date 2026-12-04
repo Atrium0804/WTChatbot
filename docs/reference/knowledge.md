@@ -27,11 +27,11 @@ Het `knowledge`-package is het v2-kenniscomponent uit de componentkaart. Het bou
 
 | Functie | Signatuur | Betekenis |
 | --- | --- | --- |
-| `zoek_knwu` | `(db_path, query, *, limit=5) -> list[SearchHit]` | Zoek in het KNWU-corpus (Titel 20, Nationale Besluiten, Handboek Veldrijden) |
-| `zoek_regio` | `(db_path, query, *, limit=5) -> list[SearchHit]` | Zoek in het regio-corpus (MNC-reglementen) |
-| `zoek_club` | `(db_path, query, *, limit=5) -> list[SearchHit]` | Zoek in het club-corpus (WTC Woerden documenten, ZMC) |
-| `zoek_archief` | `(db_path, query, *, limit=5) -> list[SearchHit]` | Zoek in het archief (oude versies) |
-| `search_corpus` | `(db_path, corpus, query, *, limit=5) -> list[SearchHit]` | Generieke zoekfunctie voor één corpus; gooit `ValueError` bij onbekend corpus |
+| `zoek_knwu` | `(db_path, query, *, limit=10) -> list[SearchHit]` | Zoek in het KNWU-corpus (Titel 20, Nationale Besluiten, Handboek Veldrijden) |
+| `zoek_regio` | `(db_path, query, *, limit=10) -> list[SearchHit]` | Zoek in het regio-corpus (MNC-reglementen) |
+| `zoek_club` | `(db_path, query, *, limit=10) -> list[SearchHit]` | Zoek in het club-corpus (WTC Woerden documenten, ZMC) |
+| `zoek_archief` | `(db_path, query, *, limit=10) -> list[SearchHit]` | Zoek in het archief (oude versies) |
+| `search_corpus` | `(db_path, corpus, query, *, limit=10) -> list[SearchHit]` | Generieke zoekfunctie voor één corpus; gooit `ValueError` bij onbekend corpus |
 | `SearchHit` | dataclass | Zoekresultaat: `corpus`, `document`, `version`, `snippet`, `rank`, `kopjespad` (leeg bij tekst zonder koppen) |
 
 ## Hoe het werkt

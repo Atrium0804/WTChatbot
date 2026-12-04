@@ -21,8 +21,10 @@ from knowledge import search
 from llm.events import ToolCall, ToolSpec, parse_tool_arguments
 
 # Maximaal aantal treffers per zoekopdracht (begrenst de prompt-lengte).
+# Default 10 sinds #175: bij 5 mist de top-5 soms de chunk met het kernfeit
+# (bv. de "Nihil"-tabelregel of de sectiekopjes van de gedragscode).
 MAX_HITS_PER_QUERY = 10
-DEFAULT_HITS_PER_QUERY = 5
+DEFAULT_HITS_PER_QUERY = 10
 
 # corpus-toolnaam -> (zoekfunctie, description voor de tool-spec)
 ZOEK_TOOLS: dict[str, tuple[Callable[..., list[search.SearchHit]], str]] = {

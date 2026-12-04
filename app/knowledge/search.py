@@ -86,7 +86,7 @@ def search_corpus(
     corpus: str,
     query: str,
     *,
-    limit: int = 5,
+    limit: int = 10,
 ) -> list[SearchHit]:
     """Zoek in één corpus binnen de FTS5-index.
 
@@ -133,21 +133,21 @@ def search_corpus(
     ]
 
 
-def zoek_knwu(db_path: str | Path, query: str, *, limit: int = 5) -> list[SearchHit]:
+def zoek_knwu(db_path: str | Path, query: str, *, limit: int = 10) -> list[SearchHit]:
     """Zoek in het KNWU-corpus (Titel 20, Nationale Besluiten, Handboek Veldrijden)."""
     return search_corpus(db_path, "knwu", query, limit=limit)
 
 
-def zoek_regio(db_path: str | Path, query: str, *, limit: int = 5) -> list[SearchHit]:
+def zoek_regio(db_path: str | Path, query: str, *, limit: int = 10) -> list[SearchHit]:
     """Zoek in het regio-corpus (MNC reglementen)."""
     return search_corpus(db_path, "regio", query, limit=limit)
 
 
-def zoek_club(db_path: str | Path, query: str, *, limit: int = 5) -> list[SearchHit]:
+def zoek_club(db_path: str | Path, query: str, *, limit: int = 10) -> list[SearchHit]:
     """Zoek in het club-corpus (WTC Woerden documenten, ZMC)."""
     return search_corpus(db_path, "club", query, limit=limit)
 
 
-def zoek_archief(db_path: str | Path, query: str, *, limit: int = 5) -> list[SearchHit]:
+def zoek_archief(db_path: str | Path, query: str, *, limit: int = 10) -> list[SearchHit]:
     """Zoek in het archief (oude versies van KNWU-documenten)."""
     return search_corpus(db_path, "archief", query, limit=limit)

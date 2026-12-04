@@ -63,13 +63,24 @@ class IndexedDocument:
     content: str
 
 
+# Mapnaam per corpus die afwijkt van de corpusnaam: in de repo heet de
+# archief-map `archive` (#177-H); de corpusnaam blijft `archief`.
+_CORPUS_DIR_NAMES = {"archief": "archive"}
+
+
 def _corpus_dirs(corpus_root: Path) -> dict[str, Path]:
-    """Map corpusnaam → pad, voor de vier corpusmappen onder `corpus_root`."""
+    """Map corpusnaam → pad, voor de vier corpusmappen onder `corpus_root`.
+
+    Probeert eerst de afgebeelde mapnaam (bv. `archive`), dan de corpusnaam
+    zelf (bv. `archief`), zodat beide namen werken.
+    """
     result: dict[str, Path] = {}
     for corpus in CORPORA:
-        candidate = corpus_root / corpus
-        if candidate.is_dir():
-            result[corpus] = candidate
+        for name in (_CORPUS_DIR_NAMES.get(corpus, corpus), corpus):
+            candidate = corpus_root / name
+            if candidate.is_dir():
+                result[corpus] = candidate
+                break
     return result
 
 

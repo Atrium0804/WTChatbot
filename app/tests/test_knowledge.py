@@ -114,6 +114,23 @@ def test_review_map_wordt_niet_geindexeerd(corpus_dir: Path, db_path: Path):
     assert hits == []
 
 
+def test_archief_corpus_uit_archive_map(tmp_path: Path, db_path: Path):
+    """#177-H: in de repo heet de archief-map `archive`; corpus `archief` moet die indexeren."""
+    root = tmp_path / "knowledge-documents"
+    archive = root / "archive"
+    archive.mkdir(parents=True)
+    (archive / "TITEL_20_20250921.md").write_text(
+        "# OUDE VERSIE\n\nOud maximaal verzet was 6,10 meter.\n", encoding="utf-8"
+    )
+    (root / "versions.json").write_text(
+        json.dumps({"archive/TITEL_20_20250921.md": "2025-09-21"}), encoding="utf-8"
+    )
+    index.build_index(db_path, root)
+    hits = search.zoek_archief(db_path, "maximaal verzet 6,10")
+    assert hits, "archief-corpus (map `archive`) moet geïndexeerd zijn"
+    assert hits[0].corpus == "archief"
+
+
 def test_versie_uit_versions_json_wordt_opgeslagen(corpus_dir: Path, db_path: Path):
     index.build_index(db_path, corpus_dir)
     hits = search.zoek_knwu(db_path, "licentie U13")
@@ -191,6 +208,45 @@ def test_limit_beperkt_aantal_hits(corpus_dir: Path, db_path: Path):
     index.build_index(db_path, corpus_dir)
     hits = search.zoek_knwu(db_path, "licentie", limit=1)
     assert len(hits) <= 1
+
+
+def test_exacte_waarde_met_leestekens_krijgt_voorrang(tmp_path: Path, db_path: Path):
+    """#177-D: een query-term met cijfers/leestekens (bv. `11:30`) moet via een
+    LIKE-substring-fallback de chunk met de letterlijke waarde bovenaan zetten,
+    ook als FTS5 de losse tokens (`11`, `30`) in andere chunks hoger rankt."""
+    root = tmp_path / "knowledge-documents"
+    regio = root / "regio"
+    regio.mkdir(parents=True)
+    (regio / "ruis.md").write_text(
+        "# Ruis\n\nEr zijn 11 renners en 30 minuten pauze. 30 minuten 11 renners 30 minuten.\n",
+        encoding="utf-8",
+    )
+    (regio / "starttijden.md").write_text(
+        "# Starttijden\n\nDe jeugd start om 11:30 uur.\n", encoding="utf-8"
+    )
+    (root / "versions.json").write_text(json.dumps({}), encoding="utf-8")
+    index.build_index(db_path, root)
+    hits = search.zoek_regio(db_path, "11:30", limit=1)
+    assert hits, "er moet een treffer zijn"
+    assert "11:30" in hits[0].snippet, f"exacte waarde moet bovenaan: {hits[0].snippet[:60]!r}"
+
+
+def test_like_fallback_blijft_binnen_limit(tmp_path: Path, db_path: Path):
+    """#177-D/Q16: merge van LIKE- en FTS5-hits dedupliceert per chunk en wordt
+    afgetopt op `limit`."""
+    root = tmp_path / "knowledge-documents"
+    regio = root / "regio"
+    regio.mkdir(parents=True)
+    for i in range(8):
+        (regio / f"doc{i}.md").write_text(
+            f"# Doc {i}\n\nWaarde 11:30 in document {i}, plus 30 minuten en 11 renners.\n",
+            encoding="utf-8",
+        )
+    (root / "versions.json").write_text(json.dumps({}), encoding="utf-8")
+    index.build_index(db_path, root)
+    hits = search.zoek_regio(db_path, "11:30", limit=3)
+    assert len(hits) <= 3
+    assert all("11:30" in h.snippet for h in hits)
 
 
 def test_snippet_bevat_query_term(corpus_dir: Path, db_path: Path):

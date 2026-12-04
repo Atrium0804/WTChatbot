@@ -344,10 +344,12 @@ def main() -> int:
     if not api_key:
         print("error: MISTRAL_API_KEY is not set; check .env", file=sys.stderr)
         return 2
-    # EU-endpoint gepind (zelfde default als app/web/config.py): data blijft in de EU
+    # Agents-API bestaat alleen op de US-endpoint (api.eu.mistral.ai geeft 404
+    # op /v1/agents — geverifieerd 2026-12-04); chat completions (v2) gaan wel
+    # naar de EU, zie app/web/config.py
     client = Mistral(
         api_key=api_key,
-        server_url=os.environ.get("MISTRAL_SDK_SERVER_URL", "https://api.eu.mistral.ai"),
+        server_url=os.environ.get("MISTRAL_SDK_SERVER_URL", "https://api.mistral.ai"),
     )
     config_path = args.config or default_config_path()
     config = load_config(config_path)

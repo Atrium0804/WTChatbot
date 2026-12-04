@@ -63,8 +63,9 @@ Environment (uit .env in de repo-root; de file wint van shellvariabelen):
 - MISTRAL_AGENT_ID_KNWU / MISTRAL_AGENT_ID_REGIO / MISTRAL_AGENT_ID_CLUB
   (agent per categorie; fallback: MISTRAL_AGENT_ID)
 - MISTRAL_AGENT_ID_VERZET       (verzet-agent voor route direct-verzet, #152)
-- MISTRAL_CONVERSATIONS_URL / MISTRAL_CHAT_COMPLETIONS_URL (optioneel; default
-  gepind op de EU-endpoint https://api.eu.mistral.ai/v1/..., net als app/web/config.py)
+- MISTRAL_CHAT_COMPLETIONS_URL (optioneel; default EU-endpoint
+  https://api.eu.mistral.ai/v1/chat/completions — AVG). MISTRAL_CONVERSATIONS_URL
+  (v1-agents) default US-endpoint: de EU-endpoint heeft geen /v1/conversations
 
 Afhankelijkheden: pip install requests pyyaml python-dotenv
 """
@@ -100,9 +101,11 @@ from chat import turn_loop  # noqa: E402  (#175 v2: app-zijde turn-loop)
 from knowledge import index as knowledge_index  # noqa: E402  (#175 v2: FTS5-index)
 from llm import events as llm_events  # noqa: E402  (#175 v2: provider-neutrale events)
 
-# Mistral API-endpoints: gepind op de EU-endpoint (api.eu.mistral.ai), zoals in
-# app/web/config.py — prompts/antwoorden blijven zo in de EU (AVG).
-API_URL = os.environ.get("MISTRAL_CONVERSATIONS_URL", "https://api.eu.mistral.ai/v1/conversations")
+# Mistral API-endpoints, zoals in app/web/config.py: chat completions (intake +
+# v2-adapter) gepind op de EU-endpoint (AVG); de v1 Conversations/agents-API
+# bestaat alleen op de US-endpoint (op api.eu.mistral.ai is /v1/conversations
+# een 404 — geverifieerd 2026-12-04).
+API_URL = os.environ.get("MISTRAL_CONVERSATIONS_URL", "https://api.mistral.ai/v1/conversations")
 CHAT_COMPLETIONS_URL = os.environ.get(
     "MISTRAL_CHAT_COMPLETIONS_URL", "https://api.eu.mistral.ai/v1/chat/completions"
 )

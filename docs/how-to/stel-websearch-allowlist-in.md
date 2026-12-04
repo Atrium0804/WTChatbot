@@ -5,7 +5,7 @@
 
 Hoe je de domeinen beperkt die de `web_search`-tool mag raadplegen. De beslissing en scope (allowlist: `knwu.nl`, `knwumidden.nl`) staan in [ADR-0004](../adr/0004-websearch-beperkt-tot-kenniscentrum.md); deze pagina beschrijft alleen de configuratie.
 
-Mistral domeinfiltering is een **org-level** governance-control, geconfigureerd via de REST-endpoints onder `https://api.eu.mistral.ai/v1/web-filters`. Er is (nog) geen Admin Panel-pagina voor — API-only — en de endpoints zitten (nog) niet in de `mistralai`-SDK (getest met 3.6.0), dus gebruik `curl` of `httpx` uit de project-venv.
+Mistral domeinfiltering is een **org-level** governance-control, geconfigureerd via de REST-endpoints onder `https://api.mistral.ai/v1/web-filters`. Er is (nog) geen Admin Panel-pagina voor — API-only — en de endpoints zitten (nog) niet in de `mistralai`-SDK (getest met 3.6.0), dus gebruik `curl` of `httpx` uit de project-venv.
 
 > De web-filters zijn **org-breed**: één setting en twee lijsten per Organization, toegepast op álle keys en applicaties in die org — niet per workspace of agent. Schakel de allowlist daarom alleen in als deze Mistral-Organization exclusief voor de WTChatbot is gereserveerd; in een gedeelde org niet gebruiken en de scope via het system prompt afdwingen. Zie [ADR-0004](../adr/0004-websearch-beperkt-tot-kenniscentrum.md) (amendment 2026-11-04).
 
@@ -18,13 +18,13 @@ Mistral domeinfiltering is een **org-level** governance-control, geconfigureerd 
 
 ```bash
 export MISTRAL_API_KEY="..."  # of lees uit .env
-curl "https://api.eu.mistral.ai/v1/web-filters/config" \
+curl "https://api.mistral.ai/v1/web-filters/config" \
   -H "Authorization: Bearer $MISTRAL_API_KEY"
 # -> {"block_by_default": null}   (null = nog geen filtering geconfigureerd)
 
-curl "https://api.eu.mistral.ai/v1/web-filters/domains/allowed" \
+curl "https://api.mistral.ai/v1/web-filters/domains/allowed" \
   -H "Authorization: Bearer $MISTRAL_API_KEY"
-curl "https://api.eu.mistral.ai/v1/web-filters/domains/blocked" \
+curl "https://api.mistral.ai/v1/web-filters/domains/blocked" \
   -H "Authorization: Bearer $MISTRAL_API_KEY"
 # -> {"domains": [...]}
 ```
@@ -35,7 +35,7 @@ Python-equivalent:
 import os, httpx
 from dotenv import load_dotenv
 load_dotenv()
-h = httpx.Client(base_url="https://api.eu.mistral.ai", timeout=20,
+h = httpx.Client(base_url="https://api.mistral.ai", timeout=20,
                  headers={"Authorization": f"Bearer {os.getenv('MISTRAL_API_KEY')}"})
 print(h.get("/v1/web-filters/config").json())          # {"block_by_default": ...}
 print(h.get("/v1/web-filters/domains/allowed").json())  # {"domains": [...]}
@@ -46,9 +46,9 @@ Huidige state van onze org (gelezen met de project-key): `block_by_default` is `
 ## Allowlist instellen (knwu.nl, knwumidden.nl)
 
 1. Zet de default-actie op block (allowlist-modus):
-   `curl -X PUT "https://api.eu.mistral.ai/v1/web-filters/config" -H "Authorization: Bearer $MISTRAL_API_KEY" -H "Content-Type: application/json" -d '{"block_by_default": true}'`
+   `curl -X PUT "https://api.mistral.ai/v1/web-filters/config" -H "Authorization: Bearer $MISTRAL_API_KEY" -H "Content-Type: application/json" -d '{"block_by_default": true}'`
 2. Voeg de gezaghebbende domeinen toe aan de allowlist:
-   `curl -X POST "https://api.eu.mistral.ai/v1/web-filters/domains/allowed" -H "Authorization: Bearer $MISTRAL_API_KEY" -H "Content-Type: application/json" -d '{"domains": ["knwu.nl", "knwumidden.nl"]}'`
+   `curl -X POST "https://api.mistral.ai/v1/web-filters/domains/allowed" -H "Authorization: Bearer $MISTRAL_API_KEY" -H "Content-Type: application/json" -d '{"domains": ["knwu.nl", "knwumidden.nl"]}'`
 3. Controleer: herhaal de GET-calls uit "Huidige configuratie lezen" — `block_by_default` moet `true` zijn en de twee domeinen in `allowed` staan.
 
 ## Domeinen beheren

@@ -20,12 +20,15 @@ load_dotenv()
 
 MISTRAL_API_KEY = os.environ.get("MISTRAL_API_KEY", "")
 MISTRAL_AGENT_ID = os.environ.get("MISTRAL_AGENT_ID", "")
-# Mistral API-endpoints: gepind op de EU-endpoint (api.eu.mistral.ai), zodat
-# prompts en antwoorden de EU niet verlaten (AVG). Override kan via env.
+# Mistral API-endpoints. Alleen /v1/chat/completions bestaat op de EU-endpoint
+# (api.eu.mistral.ai; geverifieerd 2026-12-04: agents/conversations/libraries/
+# web-filters zijn daar 404). Daarom: chat completions (v2-adapter + intake) gepind
+# op de EU, zodat prompts/antwoorden de EU niet verlaten (AVG); de legacy v1
+# platform-API's (conversations/agents) blijven op de US-endpoint.
 MISTRAL_CONVERSATIONS_URL = os.environ.get(
-    "MISTRAL_CONVERSATIONS_URL", "https://api.eu.mistral.ai/v1/conversations"
+    "MISTRAL_CONVERSATIONS_URL", "https://api.mistral.ai/v1/conversations"
 )
-# Chat Completions API voor de light-model intake (#91)
+# Chat Completions API voor de light-model intake (#91) en de v2-adapter (#170)
 MISTRAL_CHAT_COMPLETIONS_URL = os.environ.get(
     "MISTRAL_CHAT_COMPLETIONS_URL", "https://api.eu.mistral.ai/v1/chat/completions"
 )

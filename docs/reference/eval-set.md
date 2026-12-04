@@ -120,7 +120,7 @@ In de summary van `last_run.json` staat voorts `flow` (`"v1"`/`"v2"`) en `select
 | Variabele (uit `.env` in de repo-root) | Betekenis |
 | --- | --- |
 | `MISTRAL_API_KEY` | Verplicht |
-| `MISTRAL_CONVERSATIONS_URL` / `MISTRAL_CHAT_COMPLETIONS_URL` | Optioneel; default gepind op de EU-endpoint `https://api.eu.mistral.ai/v1/...` (zelfde als `app/web/config.py`), zodat prompts/antwoorden de EU niet verlaten |
+| `MISTRAL_CHAT_COMPLETIONS_URL` | Optioneel; default gepind op de EU-endpoint `https://api.eu.mistral.ai/v1/chat/completions` (zelfde als `app/web/config.py`), zodat prompts/antwoorden de EU niet verlaten. `MISTRAL_CONVERSATIONS_URL` (v1-agents) default US-endpoint — de EU-endpoint heeft geen `/v1/conversations` (404, geverifieerd 2026-12-04) |
 | `MISTRAL_AGENT_ID_KNWU` / `_REGIO` / `_CLUB` | Agent per categorie; fallback `MISTRAL_AGENT_ID` |
 | `MISTRAL_AGENT_ID_VERZET` | Verzet-agent, voor de `direct-verzet`-route (#152); zonder deze variabele stopt de runner bij de eerste verzet-entry met een `RuntimeError` |
 | `MISTRAL_AGENT_ID` | Router-agent, voor vragen met `via: router` |

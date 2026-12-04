@@ -114,18 +114,13 @@ def test_review_map_wordt_niet_geindexeerd(corpus_dir: Path, db_path: Path):
     assert hits == []
 
 
-def test_kopjespad_is_indexed_in_schema(corpus_dir: Path, db_path: Path):
-    """#176-E: kopjespad moet een geïndexeerde FTS5-kolom zijn (schema versie 3)."""
+def test_kopjespad_is_zoekbaar_via_fts(corpus_dir: Path, db_path: Path):
+    """#176-E: kopjespad is een geïndexeerde FTS5-kolom — gedragstest via een
+    kolom-gefilterde MATCH-query (kopjespad:...), geen schema-details."""
     index.build_index(db_path, corpus_dir)
-    import sqlite3
-
-    conn = sqlite3.connect(str(db_path))
-    sql = conn.execute("SELECT sql FROM sqlite_master WHERE name='documents'").fetchone()[0]
-    meta = dict(conn.execute("SELECT key, value FROM index_meta").fetchall())
-    conn.close()
-    assert "kopjespad UNINDEXED" not in sql, "kopjespad moet INDEXED zijn (#176)"
-    assert "kopjespad" in sql
-    assert meta.get("schema_version") == "3"
+    hits = search.search_corpus(db_path, "knwu", "kopjespad:ALGEMENE")
+    assert hits, "kopjespad-kolom moet doorzoekbaar zijn (schema v3, #176)"
+    assert all("ALGEMENE" in (h.kopjespad or "") for h in hits)
 
 
 def test_document_chunks_geeft_alle_chunks_van_document(tmp_path: Path, db_path: Path):

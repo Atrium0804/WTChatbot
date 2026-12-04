@@ -281,7 +281,7 @@ _Avoid_: "de/ai prompt" als vage term; "instructions" in het Nederlands
 De ene system prompt van de enkele v2-agent (`app/chat/prompts/agent-system.md`, #172), gedestilleerd uit de v1 router-/expert-prompts. Stuurt via **prompt steering** de tool-keuze: bronvolgorde per vraagtype (welke corpus-tool), archief alleen bij wijzigingsvragen, websearch-uitleg in fase 1.
 
 **Corpus-tool (v2)**:
-Een per-corpus zoektool van de enkele v2-agent over de FTS5-index: `zoek_knwu`, `zoek_regio`, `zoek_club`, `zoek_archief` (`app/chat/tools.py`, #171/#172). Elke tool scopeert strikt op één corpus; de bronvolgorde bepaalt welke tool de prompt steering kiest. Naast de corpus-tools is `bereken_verzet` een tool van dezelfde agent.
+Een per-corpus zoektool van de enkele v2-agent over de FTS5-index: `zoek_knwu`, `zoek_regio`, `zoek_club`, `zoek_archief` (`app/chat/tools.py`, #171/#172). Elke tool scopeert strikt op één corpus; de bronvolgorde bepaalt welke tool de prompt steering kiest. Naast de corpus-tools zijn `lees_document` (alle chunks van één document in één keer, #176) en `bereken_verzet` tools van dezelfde agent.
 
 **Token**:
 De eenheid waarin een taalmodel tekst verwerkt en rekent (een woord of een deel ervan). Bepaalt zowel de kosten als de maximale lengte van invoer/uitvoer.

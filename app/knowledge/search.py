@@ -103,6 +103,55 @@ def _like_escape(term: str) -> str:
     return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
+# Rank-boost voor chunks met een letterlijke exacte waarde (#177-D). bm25-rank
+# is negatief (lager = beter), dus vermenigvuldigen met > 1 boost naar boven.
+_EXACT_RANK_BOOST = 2.0
+# FTS5-candidate-pool als factor over `limit`, zodat een boost kan promoveren.
+_CANDIDATE_POOL_FACTOR = 3
+
+
+def _fts_candidates(conn: sqlite3.Connection, fts: str, corpus: str, pool_limit: int) -> list:
+    """FTS5-bm25 candidates voor een MATCH-query binnen één corpus."""
+    try:
+        return conn.execute(
+            """
+            SELECT rowid, corpus, document, version, kopjespad, content,
+                   bm25(documents) AS rank
+            FROM documents
+            WHERE documents MATCH ? AND corpus = ?
+            ORDER BY rank
+            LIMIT ?
+            """,
+            (fts, corpus, pool_limit),
+        ).fetchall()
+    except sqlite3.OperationalError:
+        return []
+
+
+def _like_rowids(conn: sqlite3.Connection, corpus: str, term: str) -> set[int]:
+    """rowids van chunks in `corpus` die de letterlijke term bevatten (LIKE)."""
+    rows = conn.execute(
+        """
+        SELECT rowid FROM documents
+        WHERE corpus = ? AND content LIKE ? ESCAPE '\\'
+        """,
+        (corpus, f"%{_like_escape(term)}%"),
+    ).fetchall()
+    return {r["rowid"] for r in rows}
+
+
+def _like_chunk_rows(conn: sqlite3.Connection, corpus: str, term: str) -> list:
+    """Volledige chunk-rows met de letterlijke term (LIKE), voor de append-fase."""
+    return conn.execute(
+        """
+        SELECT rowid, corpus, document, version, kopjespad, content
+        FROM documents
+        WHERE corpus = ? AND content LIKE ? ESCAPE '\\'
+        """,
+        (corpus, f"%{_like_escape(term)}%"),
+    ).fetchall()
+
+
 def search_corpus(
     db_path: str | Path,
     corpus: str,
@@ -114,10 +163,12 @@ def search_corpus(
     """Zoek in één corpus binnen de FTS5-index.
 
     `corpus` is een van knwu, regio, club, archief. Geeft treffers
-    gesorteerd op relevantie: eerst exacte-woocommerce (LIKE-substring) hits
-    voor termen met cijfers/leestekens, dan FTS5-bm25 hits; gededupliceerd
-    per chunk en afgetopt op `limit` (#177-D/Q16). Met `use_like=False` geen
-    LIKE-fallback (baseline voor eval/retrieval_check.py).
+    gesorteerd op relevantie: FTS5-bm25 hits, waarbij chunks met een
+    letterlijke exacte waarde (LIKE-substring, termen met cijfer+leesteken)
+    een rank-boost krijgen; als FTS5 te weinig hits geeft, worden pure
+    LIKE-treffers appended. Gededupliceerd per chunk en afgetopt op `limit`
+    (#177-D/Q16). Met `use_like=False` geen LIKE-boost (baseline voor
+    eval/retrieval_check.py).
     """
     if corpus not in CORPORA:
         raise ValueError(f"onbekend corpus: {corpus!r}; kies uit {CORPORA}")
@@ -131,44 +182,14 @@ def search_corpus(
 
     conn = connect(db_path)
     try:
-        # 1. FTS5-bm25 candidates (ruimer dan limit, zodat een boost kan promote).
-        fts_rows: list = []
-        if fts:
-            try:
-                fts_rows = conn.execute(
-                    """
-                    SELECT rowid, corpus, document, version, kopjespad, content,
-                           bm25(documents) AS rank
-                    FROM documents
-                    WHERE documents MATCH ? AND corpus = ?
-                    ORDER BY rank
-                    LIMIT ?
-                    """,
-                    (fts, corpus, limit * 3),
-                ).fetchall()
-            except sqlite3.OperationalError:
-                fts_rows = []
-
-        # 2. Chunks met een letterlijke exacte waarde (LIKE-substring) boosten
-        #    binnen de FTS5-candidates (#177-D); pas als FTS5 te weinig hits
-        #    geeft, worden pure LIKE-treffers appended (nooit ten koste van
-        #    FTS5-hits binnen de limit).
+        fts_rows = _fts_candidates(conn, fts, corpus, limit * _CANDIDATE_POOL_FACTOR) if fts else []
         like_ids: set[int] = set()
         for term in exact:
-            rows = conn.execute(
-                """
-                SELECT rowid FROM documents
-                WHERE corpus = ? AND content LIKE ? ESCAPE '\\'
-                """,
-                (corpus, f"%{_like_escape(term)}%"),
-            ).fetchall()
-            like_ids.update(r["rowid"] for r in rows)
+            like_ids |= _like_rowids(conn, corpus, term)
 
         merged: dict[int, SearchHit] = {}
         for row in fts_rows:
-            rank = row["rank"]
-            if row["rowid"] in like_ids:
-                rank = rank * 2  # bm25-rank is negatief: lager = beter
+            rank = row["rank"] * _EXACT_RANK_BOOST if row["rowid"] in like_ids else row["rank"]
             merged[row["rowid"]] = SearchHit(
                 corpus=row["corpus"],
                 document=row["document"],
@@ -178,24 +199,17 @@ def search_corpus(
                 kopjespad=row["kopjespad"] or "",
             )
 
+        # Pure LIKE-treffers alleen als FTS5 te weinig hits gaf; ze sorteren
+        # achter alle FTS5-hits en het totaal blijft afgetopt op `limit`.
         if exact and len(merged) < limit:
             for term in exact:
-                rows = conn.execute(
-                    """
-                    SELECT rowid, corpus, document, version, kopjespad, content
-                    FROM documents
-                    WHERE corpus = ? AND content LIKE ? ESCAPE '\\'
-                    """,
-                    (corpus, f"%{_like_escape(term)}%"),
-                ).fetchall()
-                for row in rows:
+                for row in _like_chunk_rows(conn, corpus, term):
                     if row["rowid"] not in merged:
                         merged[row["rowid"]] = SearchHit(
                             corpus=row["corpus"],
                             document=row["document"],
                             version=row["version"],
                             snippet=_snippet(row["content"], [term.lower()]),
-                            # pure-LIKE-treffers sorteren achter alle FTS5-hits
                             rank=float("inf"),
                             kopjespad=row["kopjespad"] or "",
                         )
@@ -242,32 +256,23 @@ def document_chunks(
     `document` matcht als substring van de documentnaam (bv. "Gedragscode"),
     optioneel binnen één `corpus`. Geeft de chunks in documentvolgorde.
     """
+    if corpus is not None and corpus not in CORPORA:
+        raise ValueError(f"onbekend corpus: {corpus!r}; kies uit {CORPORA}")
+
+    sql = (
+        "SELECT corpus, document, version, kopjespad, content, 0.0 AS rank "
+        "FROM documents WHERE document LIKE ? ESCAPE '\\'"
+    )
+    params: list = [f"%{_like_escape(document)}%"]
+    if corpus is not None:
+        sql += " AND corpus = ?"
+        params.append(corpus)
+    sql += " ORDER BY rowid LIMIT ?"
+    params.append(limit)
+
     conn = connect(db_path)
     try:
-        if corpus is not None:
-            if corpus not in CORPORA:
-                raise ValueError(f"onbekend corpus: {corpus!r}; kies uit {CORPORA}")
-            rows = conn.execute(
-                """
-                SELECT corpus, document, version, kopjespad, content, 0.0 AS rank
-                FROM documents
-                WHERE document LIKE ? ESCAPE '\\' AND corpus = ?
-                ORDER BY rowid
-                LIMIT ?
-                """,
-                (f"%{_like_escape(document)}%", corpus, limit),
-            ).fetchall()
-        else:
-            rows = conn.execute(
-                """
-                SELECT corpus, document, version, kopjespad, content, 0.0 AS rank
-                FROM documents
-                WHERE document LIKE ? ESCAPE '\\'
-                ORDER BY rowid
-                LIMIT ?
-                """,
-                (f"%{_like_escape(document)}%", limit),
-            ).fetchall()
+        rows = conn.execute(sql, params).fetchall()
     finally:
         conn.close()
 

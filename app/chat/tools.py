@@ -84,7 +84,7 @@ _DOCUMENT_PARAMETERS = {
         },
         "corpus": {
             "type": "string",
-            "enum": ["knwu", "regio", "club", "archief"],
+            "enum": list(search.CORPORA),
             "description": "Optioneel: zoek alleen binnen dit corpus.",
         },
     },
@@ -203,6 +203,7 @@ def _execute_lees_document(arguments: dict, db_path: str | Path) -> ToolOutcome:
         "tool": LEES_DOCUMENT,
         "document": document.strip(),
         "n_chunks": len(chunks),
+        "truncated": len(chunks) >= 100,
         "chunks": [
             {
                 "corpus": c.corpus,
@@ -237,21 +238,17 @@ def execute_tool(
     `on_outcome(call, outcome)` kan de aanroeper (bv. de trace) de outcome
     meekrijgen — log `outcome.result` zelf nooit (kan persoonsgegevens bevatten, #149).
     """
-    if call.name in ZOEK_TOOLS:
-        fn, _description = ZOEK_TOOLS[call.name]
+    if call.name in ZOEK_TOOLS or call.name == LEES_DOCUMENT:
         try:
             arguments = parse_tool_arguments(call.arguments)
         except ValueError as exc:
             outcome = ToolOutcome(_json({"error": str(exc)}), "invalid_input")
         else:
-            outcome = _execute_zoek(call.name, fn, arguments, db_path)
-    elif call.name == LEES_DOCUMENT:
-        try:
-            arguments = parse_tool_arguments(call.arguments)
-        except ValueError as exc:
-            outcome = ToolOutcome(_json({"error": str(exc)}), "invalid_input")
-        else:
-            outcome = _execute_lees_document(arguments, db_path)
+            if call.name in ZOEK_TOOLS:
+                fn, _description = ZOEK_TOOLS[call.name]
+                outcome = _execute_zoek(call.name, fn, arguments, db_path)
+            else:
+                outcome = _execute_lees_document(arguments, db_path)
     elif call.name == verzet_tool.BEREKEN_VERZET:
         res = verzet_tool.execute(call.arguments, year=year, rules=rules)
         outcome = ToolOutcome(res.result, res.status, res.trace_input, res.trace_outcome)

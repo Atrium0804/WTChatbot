@@ -15,7 +15,8 @@ Gebruik:
     python eval/retrieval_check.py --limit 5 --limit 10  # beide limits vergelijken
 
 Output: markdown-tabel per case + samenvatting. NOOIT in CI (leest de
-gegenereerde index; zie AGENTS.md — eval-achtig, handmatig draaien).
+gegenereerde index; eval-achtig, altijd handmatig draaien — zie
+docs/how-to/draai-de-eval-gate.md).
 """
 
 import argparse

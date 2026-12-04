@@ -60,6 +60,7 @@
       "description": "Router-agent: bepaalt het vraagtype (KNWU/regio/club) en doet de handoff",
       "prompt_files": ["_shared.md", "router-agent.md"],
       "model": "mistral-small-latest",
+      "completion_args": { "reasoning_effort": "high" },
       "handoffs": ["knwu-agent", "regio-agent", "club-agent", "verzet-agent"]
     }
   ]

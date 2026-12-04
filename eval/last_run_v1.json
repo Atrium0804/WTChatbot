@@ -4,18 +4,18 @@
     "selectie": null,
     "uitgesloten_voor_v2": [],
     "totaal": 33,
-    "ok": 29,
-    "pct": 87.9,
+    "ok": 30,
+    "pct": 90.9,
     "per_categorie": {
+      "regio": {
+        "ok": 5,
+        "totaal": 5,
+        "pct": 100.0
+      },
       "knwu": {
         "ok": 20,
         "totaal": 22,
         "pct": 90.9
-      },
-      "regio": {
-        "ok": 4,
-        "totaal": 5,
-        "pct": 80.0
       },
       "club": {
         "ok": 5,
@@ -24,41 +24,41 @@
       }
     },
     "per_route": {
-      "direct-regio": {
-        "n": 3,
+      "router": {
+        "n": 4,
         "ok": 3,
-        "gemiddelde_duur_ms": 13614.7,
+        "gemiddelde_duur_ms": 7898.5,
         "llm_calls_totaal": 9
       },
       "direct-verzet": {
         "n": 5,
         "ok": 5,
-        "gemiddelde_duur_ms": 6250.0,
+        "gemiddelde_duur_ms": 5371.8,
         "llm_calls_totaal": 5
+      },
+      "direct-knwu": {
+        "n": 9,
+        "ok": 7,
+        "gemiddelde_duur_ms": 11112.8,
+        "llm_calls_totaal": 16
       },
       "bypass": {
         "n": 7,
         "ok": 7,
-        "gemiddelde_duur_ms": 167.4,
+        "gemiddelde_duur_ms": 127.3,
         "llm_calls_totaal": 0
-      },
-      "router": {
-        "n": 4,
-        "ok": 3,
-        "gemiddelde_duur_ms": 6941.5,
-        "llm_calls_totaal": 7
-      },
-      "direct-knwu": {
-        "n": 9,
-        "ok": 6,
-        "gemiddelde_duur_ms": 14225.6,
-        "llm_calls_totaal": 16
       },
       "direct-club": {
         "n": 5,
         "ok": 5,
-        "gemiddelde_duur_ms": 9459.4,
+        "gemiddelde_duur_ms": 8690.8,
         "llm_calls_totaal": 10
+      },
+      "direct-regio": {
+        "n": 3,
+        "ok": 3,
+        "gemiddelde_duur_ms": 12275.7,
+        "llm_calls_totaal": 9
       }
     },
     "harde_gate": {
@@ -77,7 +77,7 @@
       "type": "websearch",
       "taalniveau": "B2",
       "ok": false,
-      "bron_gevonden": "https://kenniscentrum.knwu.nl/nl_NL/voor-renners/veelgestelde-vragen-nieuwe-structuur, geraadpleegd op 2026-11-09; https://kenniscentrum.knwu.nl/nl_NL/verzekeringen-leden-en-licentiehouders, geraadpleegd op 2026-11-09",
+      "bron_gevonden": "https://kenniscentrum.knwu.nl/nl_NL/verzekeringen-leden-en-licentiehouders en https://kenniscentrum.knwu.nl/nl_NL/voor-renners/veelgestelde-vragen-nieuwe-structuur, geraadpleegd op 9 november 2026",
       "bron_ok": true,
       "missende_kernfeiten": [
         "Regionale wedstrijden"
@@ -93,7 +93,6 @@
       "function_calls_laatste_beurt": [],
       "agents_laatste_beurt": [
         "knwu-agent",
-        "knwu-agent",
         "knwu-agent"
       ],
       "beurten": [],
@@ -104,23 +103,22 @@
       "niet_in_antwoord": "",
       "verwacht_marker": "",
       "marker_gevonden": false,
-      "antwoord": "\n\nHet verschil zit vooral in de ongevallenverzekering (dekking tijdens wedstrijden); de aansprakelijkheidsverzekering is voor alle pakketten gelijk.\n\n- **Aansprakelijkheidsverzekering (alle licentiehouders, dus ook Basis én Premium):** de KNWU heeft een collectieve verzekering met een secundaire (particuliere) aansprakelijkheidsdekking voor renners. Deze vult je eigen AVP aan als die geen dekking biedt. Verzekerd bedrag: maximaal € 2.500.000 per voorval, met een eigen risico van € 1.000 bij zaakschade en € 5.000 bij persoonlijk letsel. De dekking geldt alleen als je schade hebt veroorzaakt tijdens een wedstrijd waarvoor je met jouw pakket (basis, plus of premium) mag starten.\n- **Ongevallenverzekering (collectief, met wedstrijddekking):** met het **basispakket** ben je alleen verzekerd op wedstrijden waar je met dat pakket mag starten (in Nederland). Met het **premiumpakket** ben je **wereldwijd** verzekerd met wedstrijddekking. (Ter vergelijking: het pluspakket dekt het buitenland alleen in Nederland, België en Duitsland.)\n- **Reisverzekering:** blijft voor alle licentiehouders, dus ook Basis en Premium, aanvullend beschikbaar.\n\nBron: https://kenniscentrum.knwu.nl/nl_NL/voor-renners/veelgestelde-vragen-nieuwe-structuur, geraadpleegd op 2026-11-09\nBron: https://kenniscentrum.knwu.nl/nl_NL/verzekeringen-leden-en-licentiehouders, geraadpleegd op 2026-11-09",
+      "antwoord": "\nBij een KNWU-wedstrijdlicentie (U17 of 17+) kies je uit drie pakketten: Basis, Plus en Premium. De verzekeringsdekking verschilt als volgt:\n\n- **Aansprakelijkheidsverzekering**: deze geldt voor álle licentiehouders, ongeacht het pakket. Het gaat om een secundaire dekking (aanvulling op je eigen particuliere aansprakelijkheidsverzekering, AVP) voor schade die je tijdens een KNWU-wedstrijd aan een derde toebrengt, met een verzekerd bedrag van maximaal € 2.500.000 per voorval.\n- **Collectieve ongevallenverzekering**: licentiehouders die niet bij een professionele/continentale ploeg rijden, zijn via de KNWU collectief verzekerd tegen ongevallen, inclusief wedstrijddekking.\n- **Basispakket**: je bent verzekerd op wedstrijden waar je met dat pakket mag starten (binnen Nederland).\n- **Pluspakket**: je mag in het buitenland rijden, maar bent alleen verzekerd binnen Nederland, België en Duitsland.\n- **Premiumpakket**: je bent wereldwijd verzekerd met wedstrijddekking.\n\nDaarnaast blijft de KNWU-reisverzekering voor alle licentiehouders aanvullend beschikbaar; vanuit een reisverzekering is er geen dekking voor ongevallen tijdens wedstrijden.\n\nBron: https://kenniscentrum.knwu.nl/nl_NL/verzekeringen-leden-en-licentiehouders en https://kenniscentrum.knwu.nl/nl_NL/voor-renners/veelgestelde-vragen-nieuwe-structuur, geraadpleegd op 9 november 2026",
       "trace": [
         {
           "vraag": "Wat is er verzekerd bij een Basis-licentie versus een Premium-licentie?",
           "agents": [
             "knwu-agent",
-            "knwu-agent",
             "knwu-agent"
           ],
           "function_calls": [],
-          "duur_ms": 23813.0
+          "duur_ms": 11672.0
         }
       ],
       "route_reden": "confident_domain",
-      "duur_ms": 25453.0,
-      "llm_calls": 3,
-      "intake_ms": 1640.0,
+      "duur_ms": 12766.0,
+      "llm_calls": 2,
+      "intake_ms": 1078.0,
       "first_output_ms": null
     },
     {
@@ -223,7 +221,7 @@
       "niet_in_antwoord": "",
       "verwacht_marker": "",
       "marker_gevonden": false,
-      "antwoord": "\n**Geadviseerde inschrijfgelden (wegwielrennen, per renner per dag/wedstrijdonderdeel):**\n\n- Jeugd U7–U15 (M/V): nihil (let op: vakantiekampen € 5,-)\n- U17 Nieuwelingen (M/J): € 3,50 bij criteriums en tijdritten, € 10,- bij individuele één- en meerdaagse wegwedstrijden (geen competitie)\n\nVoor een jeugdveldrit geldt een maximaal inschrijfgeld van € 5,- per wedstrijd. Bij wegwedstrijden in competitieverband (zoals de MNC wegwielrennen) worden de tarieven vermeld in het desbetreffend competitielement. Organisatoren zijn vrij in de hoogte van het inschrijfgeld, maar worden geadviseerd de adviesbedragen niet te overschrijden.\n\n**Bijschrijven:**\n\n- Weg: bijschrijven is mogelijk tot 30 minuten voor de wedstrijd (criteriums); binnen 120 uur voor aanvang van de wedstrijd mag de organisator het inschrijfgeld verhogen met maximaal € 10,-. Bij één- en meerdaagse wegwedstrijden is bijschrijven niet mogelijk.\n- Veldrijden (jeugd): bijschrijven na sluiting van de inschrijving via MijnKNWU is mogelijk tot uiterlijk 45 minuten voor de start van de betreffende categorie; voor bijschrijven wordt € 5,- betaald en start je achteraan.\n\nBron: Nationale_Besluiten_20260918 - 2. WEGWIELRENNEN.md, versie 2026-09-18; Nationale_Besluiten_20260918 - 1. ALGEMEEN.md, versie 2026-09-18; Handboek Veldrijden Jeugd 2026-2027.md, versie 2026-2027\n\nWil je dit antwoord in begrijpelijk Nederlands (B1) om te delen met leden of ouders?",
+      "antwoord": "\n**Geadviseerde inschrijfgelden (wegwielrennen, inclusief afdracht aan de KNWU, per renner per dag/wedstrijdonderdeel):**\n\n- Jeugd U7–U15 (M/V): nihil (let op: vakantiekampen € 5,-)\n- U17 Nieuweling (M/J): € 3,50 bij criteriums en tijdritten; € 10,- bij één- en meerdaagse wegwedstrijden (geen competitie)\n\nVoor een jeugdveldrit geldt een maximaal inschrijfgeld van € 5,- per wedstrijd. Organisatoren zijn vrij in de hoogte van het inschrijfgeld, maar worden geadviseerd het schema niet te overschrijden; het bedrag moet duidelijk in elke publicatie worden vermeld.\n\n**Bijschrijven:**\n\n- Weg: bij criteriums is bijschrijven mogelijk tot 30 minuten voor de wedstrijd; bij één- en meerdaagse wegwedstrijden is bijschrijven niet mogelijk. Bij bijschrijven binnen 120 uur (5 dagen) voor aanvang mag de organisator het inschrijfgeld verhogen met maximaal € 10,-.\n- Veldrijden (jeugd): bijschrijven via MijnKNWU is mogelijk tot uiterlijk 45 minuten voor de start van de categorie; voor bijschrijven wordt € 5,- betaald en start je achteraan.\n\nBron: Nationale_Besluiten_20260918 - 2. WEGWIELRENNEN.md, versie 2026-09-18; Nationale_Besluiten_20260918 - 1. ALGEMEEN.md, versie 2026-09-18; Handboek Veldrijden Jeugd 2026-2027.md, versie 2026-2027\n\nWil je dit antwoord in begrijpelijk Nederlands (B1) om te delen met leden of ouders?",
       "trace": [
         {
           "vraag": "Wat zijn de geadviseerde inschrijfgelden voor jeugd- en nieuwelingenwedstrijden en wat geldt bij bijschrijven?",
@@ -232,13 +230,13 @@
             "knwu-agent"
           ],
           "function_calls": [],
-          "duur_ms": 14157.0
+          "duur_ms": 9329.0
         }
       ],
       "route_reden": "confident_domain",
-      "duur_ms": 15625.0,
+      "duur_ms": 10719.0,
       "llm_calls": 2,
-      "intake_ms": 1468.0,
+      "intake_ms": 1390.0,
       "first_output_ms": null
     },
     {
@@ -247,7 +245,7 @@
       "type": "standaard",
       "taalniveau": "B2",
       "ok": true,
-      "bron_gevonden": "TITEL_20-Jeugdwielrennen_20260921 - ALGEMENE BEPALINGEN.md, versie 2026-09-21 (art. 20.0.005); Nationale_Besluiten_20260918 - 2. WEGWIELRENNEN.md, versie 2026-09-18; Handboek Veldrijden Jeugd 2026-2027.md",
+      "bron_gevonden": "TITEL_20-Jeugdwielrennen_20260921 - ALGEMENE BEPALINGEN.md, versie 2026-09-21 (art. 20.0.005); Nationale_Besluiten_20260918 - 2. WEGWIELRENNEN.md, versie 2026-09-18 (2.4.3 NK Weg Jeugd, Dispensatie)",
       "bron_ok": true,
       "missende_kernfeiten": [],
       "verboden_gevonden": [],
@@ -271,7 +269,7 @@
       "niet_in_antwoord": "",
       "verwacht_marker": "",
       "marker_gevonden": false,
-      "antwoord": "\nJa. Een renner van U10 met dispensatie om in een lagere categorie te rijden mag meedoen aan het NK, in de categorie waarvoor de dispensatie is verleend.\n\nVolgens art. 20.0.005 (Titel 20) betekent een dispensatie tot een lagere jeugdcategorie dat de renner, behalve voor BMX, ook mag deelnemen aan het Nationaal Kampioenschap in de categorie waarvoor de dispensatie is gekregen. Alleen U6 t/m U8 zijn hiervan uitgesloten; U10 valt daar niet onder. De Nationale Besluiten (NK Weg Jeugd, sectie Dispensatie) bevestigen dit: wie toestemming heeft om een U-categorie lager te rijden, neemt ook in die lagere categorie deel aan het NK. Bij het veldrijden geldt volgens het Handboek Veldrijden Jeugd 2026-2027 dat deelname aan het NK mogelijk is in de categorie waarin men dat seizoen heeft gereden.\n\nBron: TITEL_20-Jeugdwielrennen_20260921 - ALGEMENE BEPALINGEN.md, versie 2026-09-21 (art. 20.0.005); Nationale_Besluiten_20260918 - 2. WEGWIELRENNEN.md, versie 2026-09-18; Handboek Veldrijden Jeugd 2026-2027.md",
+      "antwoord": "\nJa. Een renner van U10 met dispensatie om in een lagere categorie (U9) te rijden, mag meedoen aan het NK in de categorie waarvoor de dispensatie is verleend. Alleen U6 t/m U8 zijn uitgesloten van dispensatie voor het NK; U10 valt daarbuiten. De dispensatie vervalt wel als de renner in de lagere leeftijdscategorie bij de eerste vijf in de uitslag van nationale wedstrijden eindigt.\n\nVoor het NK op de weg geldt bovendien: wie met toestemming van de wedstrijdcoördinator een U-categorie lager rijdt, dient ook in die lagere categorie deel te nemen aan het NK.\n\nBron: TITEL_20-Jeugdwielrennen_20260921 - ALGEMENE BEPALINGEN.md, versie 2026-09-21 (art. 20.0.005); Nationale_Besluiten_20260918 - 2. WEGWIELRENNEN.md, versie 2026-09-18 (2.4.3 NK Weg Jeugd, Dispensatie)",
       "trace": [
         {
           "vraag": "Mag een renner van categorie U10 die dispensatie heeft om in een categorie lager te rijden, meedoen aan het NK?",
@@ -280,13 +278,13 @@
             "knwu-agent"
           ],
           "function_calls": [],
-          "duur_ms": 14094.0
+          "duur_ms": 10187.0
         }
       ],
       "route_reden": "confident_domain",
-      "duur_ms": 15375.0,
+      "duur_ms": 13671.0,
       "llm_calls": 2,
-      "intake_ms": 1281.0,
+      "intake_ms": 3484.0,
       "first_output_ms": null
     },
     {
@@ -295,7 +293,7 @@
       "type": "standaard",
       "taalniveau": "B2",
       "ok": true,
-      "bron_gevonden": "TITEL_20-Jeugdwielrennen_20260921 - ALGEMENE BEPALINGEN.md, versie 2026-09-21; https://kenniscentrum.knwu.nl/regelgeving, geraadpleegd op 2026-11-09",
+      "bron_gevonden": "TITEL_20-Jeugdwielrennen_20260921 - ALGEMENE BEPALINGEN.md, versie 2026-09-21; https://kenniscentrum.knwu.nl/nl_NL/regelgeving/reglementen-en-jaarlijkse-besluiten, geraadpleegd op 2026-11-09",
       "bron_ok": true,
       "missende_kernfeiten": [],
       "verboden_gevonden": [],
@@ -319,7 +317,7 @@
       "niet_in_antwoord": "",
       "verwacht_marker": "",
       "marker_gevonden": false,
-      "antwoord": "\nDe leidende versie van Titel 20 Jeugdwielrennen is **versie 21-09-2026** (september 2026). Deze versie staat in mijn library en komt overeen met de versie die het KNWU Kenniscentrum publiceert (\"TITEL 20-Jeugd in de wielersport.pdf, versie september 2026\"). Er is dus geen nieuwere versie; mijn kopie is actueel.\n\nDe actuele versie controleer je altijd op het KNWU Kenniscentrum: https://kenniscentrum.knwu.nl/regelgeving (pagina \"Regelgeving\" / \"Reglementen & Nationale besluiten\").\n\nBron: TITEL_20-Jeugdwielrennen_20260921 - ALGEMENE BEPALINGEN.md, versie 2026-09-21; https://kenniscentrum.knwu.nl/regelgeving, geraadpleegd op 2026-11-09",
+      "antwoord": "\nDe leidende versie van Titel 20 Jeugdwielrennen is **versie 21-09-2026** (september 2026). Deze versie in mijn bibliotheek komt overeen met de versie die op het KNWU Kenniscentrum wordt gepubliceerd (\"TITEL 20-Jeugd in de wielersport.pdf, versie september 2026\"), dus er is geen nieuwere versie.\n\nDe actuele versie controleer je altijd op het KNWU Kenniscentrum: https://kenniscentrum.knwu.nl/regelgeving (pagina \"Regelgeving\" en \"Reglementen & Nationale besluiten\").\n\nBron: TITEL_20-Jeugdwielrennen_20260921 - ALGEMENE BEPALINGEN.md, versie 2026-09-21; https://kenniscentrum.knwu.nl/nl_NL/regelgeving/reglementen-en-jaarlijkse-besluiten, geraadpleegd op 2026-11-09",
       "trace": [
         {
           "vraag": "Welke versie van Titel 20 Jeugdwielrennen is leidend en waar controleer ik dat?",
@@ -332,9 +330,9 @@
         }
       ],
       "route_reden": "confident_domain",
-      "duur_ms": 10468.0,
+      "duur_ms": 10297.0,
       "llm_calls": 2,
-      "intake_ms": 1234.0,
+      "intake_ms": 1063.0,
       "first_output_ms": null
     },
     {
@@ -373,7 +371,7 @@
       "niet_in_antwoord": "",
       "verwacht_marker": "",
       "marker_gevonden": false,
-      "antwoord": "\nJe bereikt de KNWU als volgt:\n\n- **Telefoon:** 085-070 19 00 (bereikbaar op werkdagen)\n- **E-mail:** via het contactformulier op de website\n- **Bezoekadres:** Papendallaan 49, 6816 VD Arnhem (Papendal)\n- **Online:** het KNWU Kenniscentrum (kenniscentrum.knwu.nl) voor regelvragen en het contactformulier aldaar\n\nKom je conflicterende informatie tegen over KNWU-regelgeving? Meld dit dan bij het KNWU Kenniscentrum; zij beheren de actuele versie van het reglement.\n\nBron: https://www.knwu.nl/contact, geraadpleegd op 9 november 2026",
+      "antwoord": "\nJe bereikt de KNWU het snelst via het contactformulier op https://www.knwu.nl/contact. Daar vind je ook de actuele adres- en telefoongegevens (KNWU, Papendallaan 49, 6816 VD Arnhem, tel. 085-070 19 00). Staat je vraag niet tussen de actuele onderwerpen, dan kun je ook zoeken in het KNWU Kenniscentrum (kenniscentrum.knwu.nl). Kom je conflicterende informatie tegen over KNWU-regelgeving, meld dit dan via dat contactformulier, dan wordt het uitgezocht.\n\nBron: https://www.knwu.nl/contact, geraadpleegd op 9 november 2026",
       "trace": [
         {
           "vraag": "Hoe kan ik de KNWU bereiken als ik conflicterende informatie tegenkom?",
@@ -382,13 +380,13 @@
             "knwu-agent"
           ],
           "function_calls": [],
-          "duur_ms": 6516.0
+          "duur_ms": 5812.0
         }
       ],
       "route_reden": "confident_domain",
-      "duur_ms": 7579.0,
+      "duur_ms": 7375.0,
       "llm_calls": 2,
-      "intake_ms": 1063.0,
+      "intake_ms": 1547.0,
       "first_output_ms": null
     },
     {
@@ -420,7 +418,7 @@
       "niet_in_antwoord": "",
       "verwacht_marker": "",
       "marker_gevonden": false,
-      "antwoord": "Een jongen geboren in 2013 rijdt in 2026 bij het wegwielrennen in leeftijdscategorie U14.\n\nBron: TITEL_20-Jeugdwielrennen_20260921 - ALGEMENE BEPALINGEN.md, versie 2026-09-21 (art. 20.0.004)",
+      "antwoord": "Een jongen geboren in 2013 rijdt in 2026 bij wegwielrennen in leeftijdscategorie U14.\n\nBron: TITEL_20-Jeugdwielrennen_20260921 - ALGEMENE BEPALINGEN.md, versie 2026-09-21 (art. 20.0.004)",
       "trace": [
         {
           "vraag": "In welke leeftijdscategorie rijdt een jongen geboren in 2013 bij wegwielrennen in 2026?",
@@ -428,13 +426,13 @@
             "knwu-agent"
           ],
           "function_calls": [],
-          "duur_ms": 3172.0
+          "duur_ms": 2781.0
         }
       ],
       "route_reden": "confident_domain",
-      "duur_ms": 4687.0,
+      "duur_ms": 3797.0,
       "llm_calls": 1,
-      "intake_ms": 1515.0,
+      "intake_ms": 1016.0,
       "first_output_ms": null
     },
     {
@@ -467,7 +465,7 @@
       "niet_in_antwoord": "MNC; Hans van den Hengel; WTC Woerden; discipline; geslacht",
       "verwacht_marker": "",
       "marker_gevonden": false,
-      "antwoord": "\nIn welk jaar is je zoon geboren?",
+      "antwoord": "\nOm te bepalen welke KNWU-licentie je zoon nodig heeft, heb ik één gegeven nodig: in welk jaar is hij geboren?",
       "trace": [
         {
           "vraag": "Welke licentie moet ik aanvragen voor mijn zoon?",
@@ -476,11 +474,11 @@
             "knwu-agent"
           ],
           "function_calls": [],
-          "duur_ms": 3625.0
+          "duur_ms": 3906.0
         }
       ],
       "route_reden": "via_router",
-      "duur_ms": 3625.0,
+      "duur_ms": 3906.0,
       "llm_calls": 2,
       "intake_ms": 0.0,
       "first_output_ms": null
@@ -522,11 +520,11 @@
             "router-agent"
           ],
           "function_calls": [],
-          "duur_ms": 1516.0
+          "duur_ms": 1594.0
         }
       ],
       "route_reden": "via_router",
-      "duur_ms": 1516.0,
+      "duur_ms": 1594.0,
       "llm_calls": 1,
       "intake_ms": 0.0,
       "first_output_ms": null
@@ -563,7 +561,7 @@
       "antwoord": "**Geboortejaar 2015**\n\n### Veldrijden 2026-2027 · Jongens\n- **Categorie:** U13 (oude cat. 5)\n- **Verzet:** vrij\n- **Licentie:** U13\n\n### Wegwielrennen 2027 · Jongens\n- **Categorie:** U13 (oude cat. 5)\n- **Verzet:** 6,30 meter\n- **Licentie:** U13\n\nMoet ik de KNWU-documenten doorzoeken voor een gedetailleerder antwoord?\n\nBron: TITEL_20-Jeugdwielrennen_20260921 - ALGEMENE BEPALINGEN.md, versie 2026-09-21 (artikel 20.0.004 en artikel 20.0.002); TITEL_20-Jeugdwielrennen_20260921 - Hoofdstuk 1 - WEDSTRIJDEN, ALGEMEEN.md, versie 2026-09-21 (artikel 20.1.007); KNWU.nl - nieuwe jeugdcategorieen",
       "trace": [],
       "route_reden": "regex_lookup",
-      "duur_ms": 1156.0,
+      "duur_ms": 891.0,
       "llm_calls": 0,
       "intake_ms": 0.0,
       "first_output_ms": null
@@ -637,7 +635,7 @@
       "antwoord": "**JO11/MO12**\n\n### Veldrijden 2026-2027 · Meisjes · geboortejaar 2016\n- **Categorie:** U12 (oude cat. 3)\n- **Verzet:** vrij\n- **Licentie:** U13\n\n### Wegwielrennen 2027 · Meisjes · geboortejaar 2016\n- **Categorie:** U12 (oude cat. 3)\n- **Verzet:** 5,90 meter\n- **Licentie:** U13\n\nMoet ik de KNWU-documenten doorzoeken voor een gedetailleerder antwoord?\n\nBron: TITEL_20-Jeugdwielrennen_20260921 - ALGEMENE BEPALINGEN.md, versie 2026-09-21 (artikel 20.0.004 en artikel 20.0.002); TITEL_20-Jeugdwielrennen_20260921 - Hoofdstuk 1 - WEDSTRIJDEN, ALGEMEEN.md, versie 2026-09-21 (artikel 20.1.007); KNWU.nl - nieuwe jeugdcategorieen",
       "trace": [],
       "route_reden": "regex_lookup",
-      "duur_ms": 16.0,
+      "duur_ms": 0.0,
       "llm_calls": 0,
       "intake_ms": 0.0,
       "first_output_ms": null
@@ -650,9 +648,7 @@
       "ok": false,
       "bron_gevonden": "",
       "bron_ok": false,
-      "missende_kernfeiten": [
-        "trainer"
-      ],
+      "missende_kernfeiten": [],
       "verboden_gevonden": [],
       "agent_ok": true,
       "verwachte_agent": "club-agent",
@@ -675,7 +671,7 @@
       "niet_in_antwoord": "KNWU-regels; regiowedstrijd; MNC",
       "verwacht_marker": "",
       "marker_gevonden": false,
-      "antwoord": "\n\nBij het kopen van een fiets voor je kind zijn dit de belangrijkste punten:\n\n- **Kies het juiste type fiets.** Voor veldrijden heb je een veldrijfiets nodig: noppenbanden (maximaal 33 mm breed), extra ruimte tussen band en frame tegen vastkoekende modder en een wendbaar frame. Een racefiets is alleen voor asfalt (smalle banden van 23-28 mm) en niet geschikt voor veldritwedstrijden. Een gravelbike kan soms met smallere banden, maar de standaardbanden zijn vaak te breed en te glad.\n- **Let op de maat.** Zet het zadel op de laagste stand: tijdens het fietsen mag het been van je kind niet helemaal gestrekt zijn, anders is de fiets te groot. Frame-maten zijn niet één-op-één vergelijkbaar: een 44 cm van het ene merk is kleiner dan een 44 cm van het andere.\n- **Denk aan klikpedalen.** Voor de jeugd raden we mountainbike-pedalen en -schoenen aan (twee boutjes, profielzool): je kind kan er makkelijk mee lopen en ook met vuile schoenen inklikken. Met wegpedalen kun je niet veldrijden.\n- **Vraag advies vóór je koopt.**",
+      "antwoord": "\n\nBij het kopen van een fiets voor je kind zijn dit de belangrijkste aandachtspunten:\n\n- **Kies het juiste type fiets.** Voor veldritwedstrijden heb je een veldrijfiets nodig, met noppenbanden (banden met ribbels voor grip, maximaal 33 mm breed) en extra ruimte bij de wielen tegen modder. Een racefiets is gemaakt voor asfalt met smalle, gladde banden (23-28 mm) en is niet geschikt voor veldritwedstrijden. Een gravelbike kan soms met smallere banden, maar de standaard banden zijn vaak te breed en te glad.\n- **Begin met mountainbike-klikpedalen.** Met klikpedalen zit je schoen vast aan het pedaal. Mountainbike-pedalen hebben kleine metalen plaatjes waarmee je makkelijk kunt lopen en ook met vuile schoenen goed inklikt — handig bij veldrijden. Wegpedalen zijn daarvoor niet geschikt.\n- **Controleer of de fiets niet te groot is.** Zet het zadel op de laagste stand: tijdens het fietsen mag het been van je kind niet helemaal gestrekt zijn. Is dat wel zo, dan is de fiets te groot.\n- **Frame-maten zijn niet één-op-één vergelijkbaar.** De framemaat is de lengte van de zadelbuis, maar een 44 cm van het ene merk kan kleiner zijn dan een 44 cm van een ander merk.\n- **Vraag altijd de trainer om advies",
       "trace": [
         {
           "vraag": "Waar moet ik op letten bij het kopen van een fiets voor mijn kind?",
@@ -685,11 +681,11 @@
             "club-agent"
           ],
           "function_calls": [],
-          "duur_ms": 19656.0
+          "duur_ms": 16375.0
         }
       ],
       "route_reden": "via_router",
-      "duur_ms": 19656.0,
+      "duur_ms": 16375.0,
       "llm_calls": 3,
       "intake_ms": 0.0,
       "first_output_ms": null
@@ -700,7 +696,7 @@
       "type": "standaard",
       "taalniveau": "B2",
       "ok": true,
-      "bron_gevonden": "MNC 2026 Hans vd Hengelcompetitie - wegwielrennen.pdf, versie 2026",
+      "bron_gevonden": "MNC 2026 Hans vd Hengelcompetitie - wegwielrennen.pdf",
       "bron_ok": true,
       "missende_kernfeiten": [],
       "verboden_gevonden": [],
@@ -724,7 +720,7 @@
       "niet_in_antwoord": "29 maart; 27 september",
       "verwacht_marker": "",
       "marker_gevonden": false,
-      "antwoord": "\nDe In Memoriam Hans van den Hengel-jeugdcompetitie 2026 (MNC wegwielrennen) is afgelopen. Alle wedstrijden van de kalender 2026 liggen vóór vandaag (maandag 9 november 2026), dus ik vind geen toekomstige data van deze competitie in mijn bronnen.\n\nBron: MNC 2026 Hans vd Hengelcompetitie - wegwielrennen.pdf, versie 2026",
+      "antwoord": "\nDe In Memoriam Hans van den Hengel-jeugdcompetitie 2026 (MNC wegwielrennen) is afgelopen. Ik vind geen toekomstige wedstrijden of data voor deze competitie in mijn bronnen.\n\nBron: MNC 2026 Hans vd Hengelcompetitie - wegwielrennen.pdf",
       "trace": [
         {
           "vraag": "Wanneer loopt de In Memoriam Hans van den Hengel jeugdcompetitie 2026?",
@@ -733,11 +729,11 @@
             "regio-agent"
           ],
           "function_calls": [],
-          "duur_ms": 8297.0
+          "duur_ms": 9531.0
         }
       ],
       "route_reden": "regio_competitie",
-      "duur_ms": 8297.0,
+      "duur_ms": 9531.0,
       "llm_calls": 2,
       "intake_ms": 0.0,
       "first_output_ms": null
@@ -747,15 +743,10 @@
       "categorie": "regio",
       "type": "standaard",
       "taalniveau": "B2",
-      "ok": false,
-      "bron_gevonden": "Nationale_Besluiten_20260918 - 2. WEGWIELRENNEN.md, versie 2026-09-18",
+      "ok": true,
+      "bron_gevonden": "Nationale_Besluiten_20260918 - 2. WEGWIELRENNEN.md, versie 2026-09-18 (sectie 2.4.3 Selectieprocedures NK Weg › NK Weg Jeugd); TITEL_20-Jeugdwielrennen_20260921 - Hoofdstuk 2 - WEDSTRIJDEN OP DE WEG.md, versie 2026-09-21 (art. 20.2.008)",
       "bron_ok": true,
-      "missende_kernfeiten": [
-        "selectieprocedure",
-        "nationale wedstrijden",
-        "5",
-        "LJT"
-      ],
+      "missende_kernfeiten": [],
       "verboden_gevonden": [],
       "agent_ok": true,
       "verwachte_agent": "",
@@ -778,7 +769,7 @@
       "niet_in_antwoord": "",
       "verwacht_marker": "",
       "marker_gevonden": false,
-      "antwoord": "Het NK Wegwielrennen wordt in 2026 verreden voor de volgende categorieën: Prof Elite/Prof-B Elite Women (gezamenlijk), Prof Elite Men, U23 Men, Clubvrouwen, Clubmannen, Junior Women, Junior Men, U17 (nieuwelingen) meisjes en jongens, Masters, en het NK Weg Jeugd.\n\nAlgemene deelname-eisen aan het NK Weg:\n\n- Je hebt de Nederlandse nationaliteit (geregistreerd bij de UCI), een KNWU-licentie (of licentie van een bij de UCI aangesloten buitenlandse federatie) en een geldig KNWU-lidmaatschap.\n- Je moet startgerechtigd zijn op grond van de selectiecriteria per categorie.\n- Voor de UCI-categorieën is een UCI-ID verplicht.\n\nPer categorie verschilt de selectie: bij de junioren en U17 (nieuwelingen) worden de eerste 125 renners uit het KNWU Regelmatigheidsklassement geplaatst; bij het NK Weg Jeugd loopt de selectie via de regio's (zie mijn vorige antwoord). De startvolgorde bij junioren en U17 wordt bepaald door de stand in het regelmatigheidsklassement.\n\nBron: Nationale_Besluiten_20260918 - 2. WEGWIELRENNEN.md, versie 2026-09-18",
+      "antwoord": "Voor het NK Weg Jeugd kwalificeer je je via een selectieprocedure per regio:\n\n- **Klassement:** alle nationale wedstrijden in Nederland tellen mee in een landelijk klassement in \"mijn KNWU\", met een voor alle regio's gelijke puntentelling. Voor de regio-indeling telt de vestigingsplaats van je vereniging.\n- **Selectie:** na het sluiten van de selectieprocedure tellen alle wedstrijden van het resterende wegseizoen mee voor het volgende jaar; maximaal je 5 beste resultaten bepalen je klassement.\n- **Verdeling per regio:** per 1 april is de verdeling bekend op basis van het aantal licenties per leeftijdscategorie en regio; vóór 15 april krijgen de regio's bericht hoeveel renners/rensters per categorie vanuit hun regio mogen deelnemen. Geselecteerden ontvangen een uitnodiging van de KNWU.\n- **Voorwaarden:** je hebt de Nederlandse nationaliteit, een KNWU-licentie en KNWU-lidmaatschap nodig, én je moet minimaal 2 wedstrijden vóór het NK hebben gereden (1 mag uit het voorgaande seizoen meetellen; voor U9 mag 1 wedstrijd vanuit U8 meetellen). U6 t/m U8 zijn uitgesloten van deelname.\n- **Categorieën:** de selectieprocedure en het Landelijk Jeugd Toernooi (LJT) gelden voor MU9 t/m MU15 en de bijbehorende VU-categorieën; voor de selectieprocedure en het LJT rijden meisjes 1 U-categorie lager dan hun geboortejaar. Het NK zelf rij je in je eigen U-leeftijdscategorie (voor U9: in het kalenderjaar dat je 8 wordt).\n\nBron: Nationale_Besluiten_20260918 - 2. WEGWIELRENNEN.md, versie 2026-09-18 (sectie 2.4.3 Selectieprocedures NK Weg › NK Weg Jeugd); TITEL_20-Jeugdwielrennen_20260921 - Hoofdstuk 2 - WEDSTRIJDEN OP DE WEG.md, versie 2026-09-21 (art. 20.2.008)",
       "trace": [
         {
           "vraag": "Hoe kwalificeer je je voor het NK jeugd in regio Midden-Oost?",
@@ -787,7 +778,7 @@
             "knwu-agent"
           ],
           "function_calls": [],
-          "duur_ms": 19000.0
+          "duur_ms": 12422.0
         },
         {
           "vraag": "NK wegwielrennen",
@@ -795,13 +786,13 @@
             "knwu-agent"
           ],
           "function_calls": [],
-          "duur_ms": 9156.0
+          "duur_ms": 6890.0
         }
       ],
       "route_reden": "confident_domain",
-      "duur_ms": 29843.0,
+      "duur_ms": 20703.0,
       "llm_calls": 1,
-      "intake_ms": 1687.0,
+      "intake_ms": 1391.0,
       "first_output_ms": null
     },
     {
@@ -824,6 +815,7 @@
       "function_calls_laatste_beurt": [],
       "agents_laatste_beurt": [
         "knwu-agent",
+        "knwu-agent",
         "knwu-agent"
       ],
       "beurten": [],
@@ -834,22 +826,23 @@
       "niet_in_antwoord": "",
       "verwacht_marker": "",
       "marker_gevonden": false,
-      "antwoord": "\nWTC Woerden ligt in de provincie Utrecht, en Utrecht valt sinds 1 juli 2023 onder **KNWU Regio Midden-Oost** (samen met Gelderland en Flevoland). De KNWU kent sinds die datum vier geografische regio's: Noord, West, Midden-Oost en Zuid; de regiogrenzen volgen de provinciegrenzen.\n\nBron: https://kenniscentrum.knwu.nl/nl_NL/algemeen/regionale-indeling, geraadpleegd op 9 november 2026",
+      "antwoord": "\n\nWTC Woerden ligt in **KNWU Regio Midden-Oost**. Sinds 1 juli 2023 kent de KNWU vier geografische regio's, en de provincie Utrecht valt samen met Gelderland en Flevoland onder Regio Midden-Oost. Voor verenigingen is de statutaire zetel bepalend voor de indeling.\n\nBron: https://kenniscentrum.knwu.nl/nl_NL/algemeen/regionale-indeling, geraadpleegd op 9 november 2026",
       "trace": [
         {
           "vraag": "In welke KNWU-regio ligt WTC Woerden (Woerden, Utrecht)?",
           "agents": [
             "knwu-agent",
+            "knwu-agent",
             "knwu-agent"
           ],
           "function_calls": [],
-          "duur_ms": 12812.0
+          "duur_ms": 13703.0
         }
       ],
       "route_reden": "confident_domain",
-      "duur_ms": 14422.0,
-      "llm_calls": 2,
-      "intake_ms": 1610.0,
+      "duur_ms": 15156.0,
+      "llm_calls": 3,
+      "intake_ms": 1453.0,
       "first_output_ms": null
     },
     {
@@ -882,7 +875,7 @@
       "niet_in_antwoord": "",
       "verwacht_marker": "",
       "marker_gevonden": false,
-      "antwoord": "\nJa, een techniekparcours is een toegestane wedstrijdvorm voor de jeugd in regio Midden, maar in de kalender van 2026 staat geen specifieke techniekwedstrijd gepland.\n\nIn de MNC wegwielrennen (In Memoriam Hans van den Hengel-competitie 2026) is het techniekparcours een van de vijf toegestane wedstrijdvormen (naast criterium, individuele tijdrit, ploegentijdrit en puntenkoers). Bij een techniekparcours draait het om de vaardigheid op de fiets — het nemen van hindernissen zoals een poortje, een wipwap of een slalom — en niet primair om snelheid. Voor het klassement geldt een maximum van 8 punten; iedereen kan dus het maximale aantal punten halen.\n\nIn de wedstrijdkalender van 2026 staat echter geen techniekparcours als zodanig op het programma. Op zondag 29 maart en zondag 17 mei 2026 (WV het Stadion, Utrecht) staat een \"alternatieve wedstrijdvorm\" gepland; of dit een techniekparcours is, bepaalt de organiserende vereniging. Alle wedstrijden van de competitie 2026 liggen inmiddels in het verleden — de competitie is afgelopen en ik vind geen toekomstige techniek- of vaardigheidswedstrijden in mijn bronnen.\n\nBron: MNC 2026 Hans vd Hengelcompetitie - wegwielrennen.pdf, versie 2026",
+      "antwoord": "\nJa, het techniekparcours is een toegestane wedstrijdvorm voor de jeugd in regio Midden, maar in de wedstrijdkalender van 2026 staat er geen aparte techniek- of vaardigheidswedstrijd gepland.\n\n- In de MNC wegwielrennen (In Memoriam Hans van den Hengel-competitie 2026) is het techniekparcours een van de vijf toegestane wedstrijdvormen (naast criterium, individuele tijdrit, ploegentijdrit en puntenkoers). Bij een techniekparcours draait het om de vaardigheid op de fiets — hindernissen zoals een poortje, een wipwap of een slalom — en niet primair om snelheid. Voor het klassement geldt een maximum van 8 punten; iedereen kan dat maximum halen.\n- In de kalender van 2026 komen twee dagen voor als \"alternatieve wedstrijdvorm\" (29 maart en 17 mei 2026), maar er staat geen techniekparcours expliciet op het programma. De MNC Veldrijden kent geen techniekonderdeel.\n- De competitie van 2026 is inmiddels afgelopen; ik vind geen toekomstige techniek- of vaardigheidswedstrijden in mijn bronnen.\n\nBron: MNC 2026 Hans vd Hengelcompetitie - wegwielrennen.pdf, versie 2026",
       "trace": [
         {
           "vraag": "Zijn er in 2026 techniek- of vaardigheidswedstrijden voor de jeugd in regio Midden?",
@@ -891,13 +884,13 @@
             "regio-agent"
           ],
           "function_calls": [],
-          "duur_ms": 11141.0
+          "duur_ms": 9312.0
         }
       ],
       "route_reden": "confident_domain",
-      "duur_ms": 13016.0,
+      "duur_ms": 10359.0,
       "llm_calls": 2,
-      "intake_ms": 1875.0,
+      "intake_ms": 1047.0,
       "first_output_ms": null
     },
     {
@@ -930,7 +923,7 @@
       "niet_in_antwoord": "",
       "verwacht_marker": "",
       "marker_gevonden": false,
-      "antwoord": "\nDe contributie voor een jeugdlid van WTC Woerden in 2026 is **€ 64,50 per jaar**. Dit bestaat uit een clubbijdrage van € 50,00 plus het KNWU-lidmaatschap van € 14,50, dat de club namens het lid betaalt. De contributie bevat géén KNWU-licentie; die vraag je zelf aan via MijnKNWU.\n\nBron: WTC Woerden - Contributietarieven 2026.md, versie 2026-11-05",
+      "antwoord": "\nDe contributie voor een jeugdlid van WTC Woerden in 2026 is **€ 64,50 per jaar**. Dit bestaat uit een clubbijdrage van € 50,00 plus het KNWU-lidmaatschap van € 14,50, dat de club namens het lid betaalt. Een KNWU-licentie zit hier niet in; die vraag je zelf aan via MijnKNWU.\n\nBron: WTC Woerden - Contributietarieven 2026.md, versie 2026-11-05",
       "trace": [
         {
           "vraag": "Wat is de contributie voor een jeugdlid van WTC Woerden in 2026?",
@@ -939,13 +932,13 @@
             "club-agent"
           ],
           "function_calls": [],
-          "duur_ms": 6422.0
+          "duur_ms": 6438.0
         }
       ],
       "route_reden": "confident_domain",
-      "duur_ms": 7625.0,
+      "duur_ms": 8235.0,
       "llm_calls": 2,
-      "intake_ms": 1203.0,
+      "intake_ms": 1797.0,
       "first_output_ms": null
     },
     {
@@ -954,7 +947,7 @@
       "type": "standaard",
       "taalniveau": "B2",
       "ok": true,
-      "bron_gevonden": "ZMC - Info en reglement Zaterdagmiddag Competitie - 2026-10-29.pdf, versie 2026-10-29",
+      "bron_gevonden": "ZMC - Info en reglement Zaterdagmiddag Competitie - 2026-10-29.pdf, versie 2026-10-29; Jeugdprogramma WTC Woerden.md, versie 2026-10-27",
       "bron_ok": true,
       "missende_kernfeiten": [],
       "verboden_gevonden": [],
@@ -978,7 +971,7 @@
       "niet_in_antwoord": "",
       "verwacht_marker": "",
       "marker_gevonden": false,
-      "antwoord": "\nDe ZMC is de Zaterdagmiddag Competitie: een laagdrempelige, open veldrijdcompetitie voor jonge wielrenners.\n\n- **Wanneer:** wekelijks op zaterdagmiddag in de periode oktober tot en met eind januari, met 10 tot 13 wedstrijden. Aanmelden kan vanaf 13.15 uur in het clubgebouw; de start voor alle jeugdcategorieën is om 13.45 uur.\n- **Waar:** in en rond het clubgebouw van WTC Woerden (park Molenvliet) in Woerden, elk week op een ander parcours.\n- **Voor wie:** het is een open competitie, dus niet beperkt tot leden van WTC Woerden — renners van andere clubs zijn ook welkom. Deelname is gratis voor leden en leden van andere clubs. Voor deelname is een start- of wedstrijdlicentie (KNWU-licentie) verplicht.\n\nBron: ZMC - Info en reglement Zaterdagmiddag Competitie - 2026-10-29.pdf, versie 2026-10-29",
+      "antwoord": "\nDe ZMC is de Zaterdagmiddag Competitie: een laagdrempelige, open veldrijdcompetitie voor jonge wielrenners (jeugd), georganiseerd door WTC Woerden.\n\n- **Wanneer:** wekelijks op zaterdagmiddag, in de periode oktober tot en met eind januari, in totaal 10 tot 13 wedstrijden. De start is voor alle jeugdcategorieën om 13.45 uur; aanmelden kan wekelijks vanaf 13.15 uur. De laatste ZMC met prijsuitreiking staat gepland op zaterdag 23 januari 2027.\n- **Waar:** bij het clubgebouw van WTC Woerden, waar wekelijks een ander parcours wordt uitgezet.\n- **Voor wie:** het is een open competitie, dus ook renners van andere clubs zijn welkom. Deelname is gratis voor leden van WTC Woerden en leden van andere clubs. Voor deelname is een start- of wedstrijdlicentie (KNWU-licentie) verplicht.\n\nBron: ZMC - Info en reglement Zaterdagmiddag Competitie - 2026-10-29.pdf, versie 2026-10-29; Jeugdprogramma WTC Woerden.md, versie 2026-10-27",
       "trace": [
         {
           "vraag": "Wanneer en waar vindt de ZMC plaats en voor wie is het bedoeld?",
@@ -987,13 +980,13 @@
             "club-agent"
           ],
           "function_calls": [],
-          "duur_ms": 10141.0
+          "duur_ms": 8953.0
         }
       ],
       "route_reden": "confident_domain",
-      "duur_ms": 11469.0,
+      "duur_ms": 11062.0,
       "llm_calls": 2,
-      "intake_ms": 1328.0,
+      "intake_ms": 2109.0,
       "first_output_ms": null
     },
     {
@@ -1026,7 +1019,7 @@
       "niet_in_antwoord": "",
       "verwacht_marker": "",
       "marker_gevonden": false,
-      "antwoord": "\nDe vertrouwenspersoon van WTC Woerden is Ayan Dijkstra. Je bereikt haar via ayan.dijkstra@gmail.com.\n\nBij de vertrouwenspersoon kun je terecht als je binnen de vereniging te maken krijgt met grensoverschrijdend gedrag, of als er iets speelt dat je niet met je trainer, begeleider of het bestuur kunt of wilt bespreken. Een gesprek is vertrouwelijk; bij een ernstig strafbaar feit wordt de vertrouwelijkheid doorbroken.\n\nBron: WTC Woerden - Contactpersonen 2026-11-05.md, versie 2026-11-05",
+      "antwoord": "\nDe vertrouwenspersoon van WTC Woerden is Ayan Dijkstra. Je bereikt haar via ayan.dijkstra@gmail.com. Bij haar kun je terecht als je binnen de vereniging te maken krijgt met grensoverschrijdend gedrag, of als er iets speelt dat je niet met je trainer, begeleider of het bestuur kunt of wilt bespreken. Een gesprek is vertrouwelijk; bij een ernstig strafbaar feit wordt de vertrouwelijkheid doorbroken.\n\nBron: WTC Woerden - Contactpersonen 2026-11-05.md, versie 2026-11-05",
       "trace": [
         {
           "vraag": "Wie is de vertrouwenspersoon bij WTC Woerden en hoe bereik ik die?",
@@ -1035,11 +1028,11 @@
             "club-agent"
           ],
           "function_calls": [],
-          "duur_ms": 6828.0
+          "duur_ms": 6344.0
         }
       ],
       "route_reden": "confident_domain",
-      "duur_ms": 8234.0,
+      "duur_ms": 7750.0,
       "llm_calls": 2,
       "intake_ms": 1406.0,
       "first_output_ms": null
@@ -1074,7 +1067,7 @@
       "niet_in_antwoord": "",
       "verwacht_marker": "",
       "marker_gevonden": false,
-      "antwoord": "\nDe gedragscode van WTC Woerden staat op de clubwebsite onder \"Over de club\" → \"Gedragscode\" (https://www.wtcwoerden.nl/index.php?page=956). Hij bestaat uit negen algemene gedragsregels:\n\n1. Respect & inclusie\n2. Veiligheid & integriteit\n3. Sportiviteit & eerlijkheid\n4. Gedrag op de openbare weg\n5. Communicatie & social media\n6. Materiaal & verantwoordelijkheid\n7. Clubcultuur & samenwerking\n8. Gezonde en verantwoorde leefstijl\n9. Aanspreekbaarheid & melden\n\nSamengevat gaat de code over respect voor elkaar, een veilige en integere omgeving (met meldplicht bij grensoverschrijdend gedrag via bestuur of vertrouwenspersoon), sportief en dopingvrij fietsen, verkeersdiscipline, nette online communicatie, eigen verantwoordelijkheid voor materiaal, een positieve clubcultuur en een gezonde leefstijl.\n\nBron: WTC Woerden - Gedragscode 2026-11-05.md, versie 2026-11-05",
+      "antwoord": "\nDe gedragscode van WTC Woerden staat op de clubwebsite onder \"Over de club\" → \"Gedragscode\" (https://www.wtcwoerden.nl/index.php?page=956). Hij bestaat uit negen algemene gedragsregels:\n\n1. **Respect & inclusie** – iedereen wordt met respect behandeld; discriminatie, pesten, roddelen en intimidatie worden niet getolereerd.\n2. **Veiligheid & integriteit** – een veilige sfeer, geen agressie of grensoverschrijdend gedrag, helm verplicht bij trainingen en ritten.\n3. **Sportiviteit & eerlijkheid** – sportief fietsen zonder doping, elkaar positief motiveren.\n4. **Gedrag op de openbare weg** – verkeersregels respecteren, samen veilig thuiskomen.\n5. **Communicatie & social media** – ook online respectvol communiceren.\n6. **Materiaal & verantwoordelijkheid** – zelf zorgen voor een veilige, goed onderhouden fiets.\n7. **Clubcultuur & samenwerking** – goed voorbeeld geven en een open, welkome sfeer bevorderen.\n8. **Gezonde en verantwoorde leefstijl** – geen alcohol onder de 18, geen drugs of doping.\n9. **Aanspreekbaarheid & melden** – elk lid is aanspreekbaar op ongewenst gedrag; bij grensoverschrijdend gedrag kun je terecht bij het bestuur of de vertrouwenspersoon.\n\nBron: WTC Woerden - Gedragscode 2026-11-05.md, versie 2026-11-05",
       "trace": [
         {
           "vraag": "Waar staat de gedragscode van WTC Woerden en waar gaat die over?",
@@ -1083,13 +1076,13 @@
             "club-agent"
           ],
           "function_calls": [],
-          "duur_ms": 8032.0
+          "duur_ms": 7922.0
         }
       ],
       "route_reden": "confident_domain",
-      "duur_ms": 9391.0,
+      "duur_ms": 9110.0,
       "llm_calls": 2,
-      "intake_ms": 1359.0,
+      "intake_ms": 1172.0,
       "first_output_ms": null
     },
     {
@@ -1129,13 +1122,13 @@
             "knwu-agent"
           ],
           "function_calls": [],
-          "duur_ms": 3203.0
+          "duur_ms": 4031.0
         }
       ],
       "route_reden": "confident_domain",
-      "duur_ms": 4578.0,
+      "duur_ms": 5531.0,
       "llm_calls": 1,
-      "intake_ms": 1375.0,
+      "intake_ms": 1500.0,
       "first_output_ms": null
     },
     {
@@ -1192,7 +1185,9 @@
       "tool_ok": true,
       "function_calls_laatste_beurt": [],
       "agents_laatste_beurt": [
-        "router-agent"
+        "router-agent",
+        "knwu-agent",
+        "knwu-agent"
       ],
       "beurten": [],
       "vraag": "Mag een kind van 6 meedoen met nationale wedstrijden?",
@@ -1202,20 +1197,22 @@
       "niet_in_antwoord": "U7; U8; 2019; 2020; agent",
       "verwacht_marker": "",
       "marker_gevonden": false,
-      "antwoord": "In welk jaar is hij/zij geboren?",
+      "antwoord": "\n\nIn welk jaar is hij/zij geboren?",
       "trace": [
         {
           "vraag": "Mag een kind van 6 meedoen met nationale wedstrijden?",
           "agents": [
-            "router-agent"
+            "router-agent",
+            "knwu-agent",
+            "knwu-agent"
           ],
           "function_calls": [],
-          "duur_ms": 2969.0
+          "duur_ms": 9719.0
         }
       ],
       "route_reden": "via_router",
-      "duur_ms": 2969.0,
-      "llm_calls": 1,
+      "duur_ms": 9719.0,
+      "llm_calls": 3,
       "intake_ms": 0.0,
       "first_output_ms": null
     },
@@ -1252,7 +1249,7 @@
       "niet_in_antwoord": "",
       "verwacht_marker": "",
       "marker_gevonden": false,
-      "antwoord": "\n\nMijn library bevat alleen het reglement van seizoen 2025-2026. Ik check online op knwumidden.nl.\n\nBij de MNC Veldrijden in seizoen 2026-2027 starten de jeugdcategorieën als volgt:\n\n- **11.05 uur**: JO13/MO14, JO14/MO15 en JO15 (categorie 5, 6 en 7)\n- **11.30 uur**: JO9/MO9-10, JO10/MO11, JO11/MO12 en JO12/MO13 (categorie 1, 2, 3 en 4)\n\nDe senioren starten om 10.00 uur. Jeugdrenners rijden in hun eigen leeftijdscategorie. Deze tijden zijn te vinden op de website van KNWU District Midden (knwumidden.nl, pagina \"Competities\"), geraadpleegd op maandag 9 november 2026.",
+      "antwoord": "\n\nMijn library bevat alleen het reglement van seizoen 2025-2026. Ik zoek online verder op knwumidden.nl.\n\nBij de MNC Veldrijden in seizoen 2026-2027 starten de jeugdcategorieën als volgt:\n\n- **11.05 uur**: JO13/MO14, JO14/MO15 en JO15 (wedstrijdcategorieën 5, 6 en 7)\n- **11.30 uur**: JO9/MO9-10, JO10/MO11, JO11/MO12 en JO12/MO13 (wedstrijdcategorieën 1, 2, 3 en 4)\n\nDe senioren starten om 10.00 uur. Jeugdrenners rijden in hun eigen leeftijdscategorie. Deze tijden zijn ontleend aan de online pagina van KNWU District Midden (knwumidden.nl/competities, geraadpleegd op 9 november 2026); mijn documentatie bevatte alleen het reglement van seizoen 2025-2026.",
       "trace": [
         {
           "vraag": "Hoe laat starten de jeugdcategorieën bij de MNC veldrijden in seizoen 2026-2027?",
@@ -1264,11 +1261,11 @@
             "regio-agent"
           ],
           "function_calls": [],
-          "duur_ms": 19515.0
+          "duur_ms": 16937.0
         }
       ],
       "route_reden": "regio_competitie",
-      "duur_ms": 19531.0,
+      "duur_ms": 16937.0,
       "llm_calls": 5,
       "intake_ms": 0.0,
       "first_output_ms": null
@@ -1303,7 +1300,7 @@
       "niet_in_antwoord": "",
       "verwacht_marker": "",
       "marker_gevonden": false,
-      "antwoord": "\nDeelname aan de ZMC is gratis. De competitie is open: ook renners van andere clubs mogen meedoen, en voor hen geldt hetzelfde — het hele seizoen gratis.\n\nWel heb je een KNWU-startlicentie of -wedstrijdlicentie nodig om te mogen starten. Die licentie vraag je zelf aan via MijnKNWU en is niet inbegrepen in de clubcontributie.",
+      "antwoord": "\nDeelname aan de ZMC is het hele seizoen gratis, voor leden van WTC Woerden én voor renners van andere clubs. Wel heb je een KNWU-startlicentie of wedstrijdlicentie nodig om mee te doen.",
       "trace": [
         {
           "vraag": "Wat kost deelname aan de ZMC (Zaterdagmiddag Competitie)?",
@@ -1312,13 +1309,13 @@
             "club-agent"
           ],
           "function_calls": [],
-          "duur_ms": 7766.0
+          "duur_ms": 6250.0
         }
       ],
       "route_reden": "confident_domain",
-      "duur_ms": 10578.0,
+      "duur_ms": 7297.0,
       "llm_calls": 2,
-      "intake_ms": 2812.0,
+      "intake_ms": 1031.0,
       "first_output_ms": null
     },
     {
@@ -1339,6 +1336,7 @@
       "verwacht_tool_aanroep": true,
       "tool_ok": true,
       "function_calls_laatste_beurt": [
+        "bereken_verzet",
         "bereken_verzet"
       ],
       "agents_laatste_beurt": [
@@ -1352,7 +1350,7 @@
       "niet_in_antwoord": "",
       "verwacht_marker": "",
       "marker_gevonden": false,
-      "antwoord": "Ja, dat mag. Voor een jongen geboren in 2011 (U17 Nieuweling) is het maximaal toegestane verzet 7,68 meter. Zijn zwaarste verzet met een 42T kettingblad en een 12T kransje is 7,45 meter. Dat zit dus binnen de limiet.\n\n- Zwaarste verzet: 7,45 m\n- Lichtste verzet: 3,19 m\n- Bereik: 233%\n- Snelheid bij 100 toeren per minuut: 44,7 km/u\n\nberekend voor wegwielrennen\n\nHeb je een andere cassette op het oog? Dan vergelijk ik die graag met wat hij nu heeft.",
+      "antwoord": "Ja, dat mag. Voor een jongen geboren in 2011 (U17 Nieuweling) is het maximaal toegestane verzet 7,68 meter. Zijn zwaarste verzet met een kettingblad van 42 tanden en een kleinste kransje van 12 tanden is 7,45 meter. Dat is binnen de grens, dus hij mag met deze fiets een wegwedstrijd rijden.\n\n- Zwaarste verzet: 7,45 m (binnen de grens van 7,68 m)\n- Lichtste verzet: 3,19 m\n- Bereik: 233%\n- Snelheid bij 100 toeren per minuut: 44,7 km/u\n\nberekend voor wegwielrennen",
       "trace": [
         {
           "vraag": "Mijn zoon is geboren in 2011. Zijn fiets heeft een kettingblad van 42, een cassette 12-28 en banden 28-622. Mag hij hiermee een wegwedstrijd rijden?",
@@ -1360,13 +1358,14 @@
             "verzet-agent"
           ],
           "function_calls": [
+            "bereken_verzet",
             "bereken_verzet"
           ],
-          "duur_ms": 5500.0
+          "duur_ms": 7453.0
         }
       ],
       "route_reden": "verzetadvies_vraag",
-      "duur_ms": 5500.0,
+      "duur_ms": 7453.0,
       "llm_calls": 1,
       "intake_ms": 0.0,
       "first_output_ms": null
@@ -1402,7 +1401,7 @@
       "niet_in_antwoord": "",
       "verwacht_marker": "",
       "marker_gevonden": false,
-      "antwoord": "Nee, met deze fiets mag hij geen wegwedstrijd rijden: het zwaarste verzet is te zwaar.\n\n**Maximaal toegestaan verzet**\n- Jongen, U17 Nieuweling (geboren 2011): 7,68 m\n\n**Je huidige configuratie**\n- Kettingbladen: 54/36T\n- Cassette: 14-28T\n- Zwaarste verzet: 8,22 m\n- Lichtste verzet: 2,74 m\n- Bereik: 300%\n- Snelheid bij cadans 100 rpm: 49,3 km/u\n\n**Oordeel**\n- Te zwaar: de fiets moet worden aangepast.\n\n**Advies 1: Kettingblad aanpassen**\n- Kettingbladen: 50/36T (aangepast)\n- Cassette: 14-28T (huidig)\n- Zwaarste verzet: 7,61 m\n- Lichtste verzet: 2,74 m\n- Bereik: 278%\n- Snelheid bij cadans 100 rpm: 45,6 km/u\n\n**Advies 2: Cassette wijzigen**\n- Kettingbladen: 54/36T (huidig)\n- Cassette: 15-28T (aangepast)\n- Zwaarste verzet: 7,67 m\n- Lichtste verzet: 2,74 m\n- Bereik: 280%\n- Snelheid bij cadans 100 rpm: 46,0 km/u\n- Mogelijk hoeft alleen het kleinste kransje (14T) vervangen te worden door een 15T, in plaats van de hele cassette.\n\n**Advies 3: Cassette en kettingblad (1x) wijzigen**\n- Kettingblad: 42T (aangepast) — beide kettingbladen worden vervangen door één kettingblad van 42T\n- Cassette: 12-28T (aangepast)\n- Zwaarste verzet: 7,45 m\n- Lichtste verzet: 3,19 m\n- Bereik: 233%\n- Snelheid bij cadans 100 rpm: 44,7 km/u\n\n**Tips**\n- Bij advies 3: met een 12-34 in plaats van een 12-28 wordt het bereik ",
+      "antwoord": "Nee, met deze fiets mag hij geen wegwedstrijd rijden: het zwaarste verzet is te zwaar.\n\n**Maximaal toegestaan verzet**\n- Jongen, U17 Nieuweling (geboren 2011): 7,68 m\n\n**Je huidige configuratie**\n- Kettingblad(en): 54/36T\n- Cassette: 14-28T\n- Zwaarste verzet: 8,22 m\n- Lichtste verzet: 2,74 m\n- Bereik: 300%\n- Snelheid bij cadans 100 rpm: 49,3 km/u\n\n**Oordeel**\n- Te zwaar: de fiets moet worden aangepast.\n\n**Advies 1: Kettingblad aanpassen**\n- Kettingblad(en): 50/36T (aangepast)\n- Cassette: 14-28T (huidig)\n- Zwaarste verzet: 7,61 m\n- Lichtste verzet: 2,74 m\n- Bereik: 278%\n- Snelheid bij cadans 100 rpm: 45,6 km/u\n\n**Advies 2: Cassette wijzigen**\n- Kettingblad(en): 54/36T (huidig)\n- Cassette: 15-28T (aangepast)\n- Zwaarste verzet: 7,67 m\n- Lichtste verzet: 2,74 m\n- Bereik: 280%\n- Snelheid bij cadans 100 rpm: 46,0 km/u\n- Mogelijk hoeft alleen het kleinste kransje (14T) vervangen te worden door een 15T, in plaats van de hele cassette.\n\n**Advies 3: Cassette en kettingblad (1x) wijzigen**\n- Kettingblad(en): 42T (aangepast)\n- Cassette: 12-28T (aangepast)\n- Zwaarste verzet: 7,45 m\n- Lichtste verzet: 3,19 m\n- Bereik: 233%\n- Snelheid bij cadans 100 rpm: 44,7 km/u\n- Beide kettingbladen worden vervangen door één kettingblad van 42T.\n\n**Tips**\n- Een cassette met 15T als kleinste kransje is beperkt verkrijgbaar en moet vaak besteld worden.\n-",
       "trace": [
         {
           "vraag": "Mijn zoon is geboren in 2011. Zijn fiets heeft kettingbladen 54/36, een cassette 14-28 en banden 28-622. Mag hij hiermee een wegwedstrijd rijden en wat moet er anders?",
@@ -1412,11 +1411,11 @@
           "function_calls": [
             "bereken_verzet"
           ],
-          "duur_ms": 7609.0
+          "duur_ms": 6531.0
         }
       ],
       "route_reden": "verzetadvies_vraag",
-      "duur_ms": 7609.0,
+      "duur_ms": 6531.0,
       "llm_calls": 1,
       "intake_ms": 0.0,
       "first_output_ms": null
@@ -1452,7 +1451,7 @@
       "niet_in_antwoord": "",
       "verwacht_marker": "",
       "marker_gevonden": false,
-      "antwoord": "Ja, hij mag hiermee een wegwedstrijd rijden. Zijn zwaarste verzet is lager dan het maximaal toegestane verzet voor zijn categorie.\n\n**Maximaal toegestaan verzet**\n- Jongen, U17 Nieuweling (geboren 2011): 7,68 m\n\n**Je huidige configuratie**\n- Kettingblad: 36T\n- Cassette: 13-28T\n- Zwaarste verzet: 5,9 m\n- Lichtste verzet: 2,74 m\n- Bereik: 215%\n- Snelheid bij cadans 100 rpm: 35,4 km/u\n\n**Oordeel**\n- Binnen het maximaal toegestane verzet, maar ruim te licht.\n\n**Advies 1: Kettingblad aanpassen**\n- Kettingblad: 46T (aangepast)\n- Cassette: 13-28T (huidig)\n- Zwaarste verzet: 7,54 m\n- Lichtste verzet: 3,5 m\n- Bereik: 215%\n- Snelheid bij cadans 100 rpm: 45,2 km/u\n- Let op: de ketting moet dan mogelijk langer.\n\n**Advies 2: Cassette wijzigen**\n- Kettingblad: 36T (huidig)\n- Cassette: 11-28T (aangepast)\n- Zwaarste verzet: 6,97 m\n- Lichtste verzet: 2,74 m\n- Bereik: 255%\n- Snelheid bij cadans 100 rpm: 41,8 km/u\n\n**Tips**\n- Een cassette met 11T als kleinste kransje is goed verkrijgbaar.\n- Laat de passing van een nieuw onderdeel even checken bij de fietsenmaker.\n\nberekend voor wegwielrennen\n\nHeb je een andere cassette op het oog? Dan vergelijk ik die met wat hij nu heeft.",
+      "antwoord": "Ja, hij mag met deze fiets een wegwedstrijd rijden.\n\n**Maximaal toegestaan verzet**\n- Jongen, U17 Nieuweling (geboren 2011): 7,68 m\n\n**Je huidige configuratie**\n- Kettingblad: 36T\n- Cassette: 13-28T\n- Zwaarste verzet: 5,90 m\n- Lichtste verzet: 2,74 m\n- Bereik: 215%\n- Snelheid bij cadans 100 rpm: 35,4 km/u\n\n**Oordeel**\n- Binnen het maximaal toegestane verzet, maar ruim te licht.\n\n**Advies 1: Kettingblad aanpassen**\n- Kettingblad: 46T (aangepast)\n- Cassette: 13-28T (huidig)\n- Zwaarste verzet: 7,54 m\n- Lichtste verzet: 3,50 m\n- Bereik: 215%\n- Snelheid bij cadans 100 rpm: 45,2 km/u\n- Let op: de ketting moet mogelijk langer.\n\n**Advies 2: Cassette wijzigen**\n- Kettingblad: 36T (huidig)\n- Cassette: 11-28T (aangepast)\n- Zwaarste verzet: 6,97 m\n- Lichtste verzet: 2,74 m\n- Bereik: 255%\n- Snelheid bij cadans 100 rpm: 41,8 km/u\n\nTip: een cassette met 11T als kleinste kransje is goed verkrijgbaar. Laat de passing van een nieuw onderdeel even checken bij de fietsenmaker.\n\nberekend voor wegwielrennen\n\nHeb je een andere cassette op het oog? Dan vergelijk ik die met wat hij nu heeft.",
       "trace": [
         {
           "vraag": "Mijn zoon is geboren in 2011. Zijn fiets heeft één kettingblad van 36, een cassette 13-28 en banden 28-622. Mag hij hiermee een wegwedstrijd rijden?",
@@ -1462,11 +1461,11 @@
           "function_calls": [
             "bereken_verzet"
           ],
-          "duur_ms": 9547.0
+          "duur_ms": 7484.0
         }
       ],
       "route_reden": "verzetadvies_vraag",
-      "duur_ms": 9547.0,
+      "duur_ms": 7484.0,
       "llm_calls": 1,
       "intake_ms": 0.0,
       "first_output_ms": null
@@ -1500,7 +1499,7 @@
       "niet_in_antwoord": "9,68; 2130",
       "verwacht_marker": "",
       "marker_gevonden": false,
-      "antwoord": "Om te controleren of het verzet binnen de regels valt, heb ik nog één gegeven nodig: de ETRTO-maat van de band. Die staat op de zijkant van de band, bijvoorbeeld \"28-622\" (banddikte 28 mm, velgdiameter 622 mm). De aanduiding \"28 inch\" is daarvoor niet genoeg.\n\nWat is de ETRTO-maat op de band van zijn fiets?",
+      "antwoord": "Om te controleren of het verzet binnen de regels valt, heb ik nog één gegeven nodig: de bandenmaat in ETRTO, bijvoorbeeld \"28-622\". Die staat op de zijkant van de band. Welke maat staat er op de band van zijn fiets?",
       "trace": [
         {
           "vraag": "Mijn zoon is geboren in 2011. Zijn fiets heeft kettingbladen 50/34, een cassette 11-28 en wielen van 28 inch. Mag hij hiermee een wegwedstrijd rijden?",
@@ -1508,11 +1507,11 @@
             "verzet-agent"
           ],
           "function_calls": [],
-          "duur_ms": 4156.0
+          "duur_ms": 2860.0
         }
       ],
       "route_reden": "verzetadvies_vraag",
-      "duur_ms": 4156.0,
+      "duur_ms": 2875.0,
       "llm_calls": 1,
       "intake_ms": 0.0,
       "first_output_ms": null
@@ -1583,7 +1582,7 @@
       "niet_in_antwoord": "",
       "verwacht_marker": "",
       "marker_gevonden": false,
-      "antwoord": "Top, dan checken we het verzet van de fiets.\n\nWelk kettingblad zit er aan de voorkant? Bijvoorbeeld \"50/34\" (twee bladen) of \"42\" (één blad).",
+      "antwoord": "Top, we gaan je verzet checken voor wegwielrennen.\n\nWat zit er voor op je fiets: hoeveel tanden heeft je kettingblad (of bladen), bijvoorbeeld \"50/34\" of \"42\"?",
       "trace": [
         {
           "vraag": "Ja, graag",
@@ -1591,11 +1590,11 @@
             "verzet-agent"
           ],
           "function_calls": [],
-          "duur_ms": 4438.0
+          "duur_ms": 2516.0
         }
       ],
       "route_reden": "verzet_offer_accepted",
-      "duur_ms": 4438.0,
+      "duur_ms": 2516.0,
       "llm_calls": 1,
       "intake_ms": 0.0,
       "first_output_ms": null

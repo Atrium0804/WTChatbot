@@ -228,6 +228,8 @@ def test_v2_agent_gebruikt_corpus_tools_uit_eigen_fts5_index(tmp_path, monkeypat
     assert chat_phases.PHASE_ZOEK in seen  # de corpus-tool gaf de zoek-fase
     # de sturende systeemprompt ging mee naar de adapter
     assert "zoek_archief" in seen_systems[0] and "bronvolgorde" in seen_systems[0].lower()
+    # #175: de datumregel zit in de v2-system prompt (nodig voor date-afhankelijke antwoorden)
+    assert "Vandaag is het" in seen_systems[0]
 
 
 def test_v2_verzetvraag_gaat_door_bereken_verzet_tool(tmp_path, monkeypatch, open_clients):

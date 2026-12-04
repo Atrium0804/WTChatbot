@@ -10,6 +10,11 @@ geïndexeerd.
 Herindexeren na een documentwissel werkt automatisch: de index wordt
 opnieuw opgebouwd zodra een bronbestand wijzigt (mtime) of `versions.json`
 verandert.
+
+#175: documenten worden bij het indexeren in chunks gesplitst per kopjespad
+(`chunk_text`, max. `CHUNK_MAX_LEN` tekens), zodat een FTS5-treffer een hele
+chunk als snippet teruggeeft in plaats van een klein venster in een heel document.
+Het schema-versienummer (`SCHEMA_VERSION`) forceert een rebuild van oude indexen.
 """
 
 import json
@@ -23,11 +28,22 @@ CORPORA = ("knwu", "regio", "club", "archief")
 # Mappen binnen knowledge-documents/ die géén corpus zijn.
 _SKIP_DIRS = {"review"}
 
+# Versie van het index-schema; bij wijziging wordt de index opnieuw opgebouwd
+# (een bestaande db zonder deze key of met een oude waarde forceert een rebuild).
+SCHEMA_VERSION = "2"
+
+# Maximale chunk-lengte bij het indexeren (#175): documenten worden per
+# kopjespad in stukken van rond deze lengte gesplitst, zodat een FTS5-treffer
+# een hele chunk (lees: het hele antwoord) als snippet teruggeeft — in plaats
+# van een 300-teken-venster in een document van 85k tekens.
+CHUNK_MAX_LEN = 900
+
 _SCHEMA = """
 CREATE VIRTUAL TABLE IF NOT EXISTS documents USING fts5(
     corpus UNINDEXED,
     document UNINDEXED,
     version UNINDEXED,
+    kopjespad UNINDEXED,
     content
 );
 CREATE TABLE IF NOT EXISTS index_meta (
@@ -131,12 +147,83 @@ def _index_fingerprint(corpus_root: Path, versions: dict[str, str]) -> str:
     return "|".join(parts)
 
 
+def _split_lang(tekst: str, max_len: int) -> list[str]:
+    """Hard-split een (heel lange) alinea op spaties in stukken van max. max_len."""
+    if len(tekst) <= max_len:
+        return [tekst]
+    stukken: list[str] = []
+    rest = tekst
+    while len(rest) > max_len:
+        cut = rest.rfind(" ", 0, max_len)
+        if cut <= 0:
+            cut = max_len
+        stukken.append(rest[:cut].strip())
+        rest = rest[cut:].strip()
+    if rest:
+        stukken.append(rest)
+    return stukken
+
+
+def chunk_text(content: str, max_len: int = CHUNK_MAX_LEN) -> list[tuple[str, str]]:
+    """Splits markdown in chunks: (kopjespad, chunk) per stuk.
+
+    Alinea's worden onder het huidige kopjespad (de reeks markdown-koppen)
+    gegroepeerd; bij een kopwissel of als de chunk de max_len overschrijdt
+    wordt er een nieuwe chunk gestart. Heel lange alinea's (bv. PDF-tekst
+    zonder lege regels) worden hard op spaties gesplitst (#175). Tekst zonder
+    koppen krijgt een leeg kopjespad.
+    """
+    heading: list[str] = []
+    paragraphs: list[tuple[str, str]] = []
+    buf: list[str] = []
+    for line in content.splitlines():
+        m = re.match(r"^(#{1,6})\s+(.*)", line.strip())
+        if m:
+            if buf:
+                paragraphs.append(("›".join(heading), " ".join(buf)))
+                buf = []
+            level = len(m.group(1))
+            heading = heading[: level - 1] + [m.group(2).strip()]
+            continue
+        stripped = line.strip()
+        if stripped:
+            buf.append(stripped)
+        elif buf:
+            paragraphs.append(("›".join(heading), " ".join(buf)))
+            buf = []
+    if buf:
+        paragraphs.append(("›".join(heading), " ".join(buf)))
+
+    chunks: list[tuple[str, str]] = []
+    kop = ""
+    tekst = ""
+
+    def flush() -> None:
+        nonlocal tekst
+        for stuk in _split_lang(tekst, max_len):
+            chunks.append((kop, stuk))
+        tekst = ""
+
+    for k, alinea in paragraphs:
+        if tekst and (k != kop or len(tekst) > max_len):
+            flush()
+        kop = k
+        tekst = f"{tekst} {alinea}".strip()
+    if tekst:
+        flush()
+    return chunks
+
+
 def connect(db_path: str | Path) -> sqlite3.Connection:
-    """Open (en maak aan) de FTS5-index-database."""
+    """Open (en maak aan) de FTS5-index-database; herbouw het schema bij een
+    oudere versie (mist de kopjespad-kolom)."""
     path = Path(db_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(path))
     conn.row_factory = sqlite3.Row
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(documents)")}
+    if cols and "kopjespad" not in cols:
+        conn.execute("DROP TABLE documents")
     conn.executescript(_SCHEMA)
     return conn
 
@@ -157,14 +244,21 @@ def build_index(db_path: str | Path, corpus_root: str | Path) -> int:
         with conn:
             conn.execute("DELETE FROM documents")
             conn.execute("DELETE FROM index_meta")
+            # #175: per document chunking — één FTS5-row per chunk, met kopjespad
             for doc in docs:
-                conn.execute(
-                    "INSERT INTO documents (corpus, document, version, content) VALUES (?, ?, ?, ?)",
-                    (doc.corpus, doc.document, doc.version, doc.content),
-                )
+                for kopjespad, chunk in chunk_text(doc.content):
+                    conn.execute(
+                        "INSERT INTO documents (corpus, document, version, kopjespad, content) "
+                        "VALUES (?, ?, ?, ?, ?)",
+                        (doc.corpus, doc.document, doc.version, kopjespad, chunk),
+                    )
             conn.execute(
                 "INSERT INTO index_meta (key, value) VALUES ('fingerprint', ?)",
                 (fingerprint,),
+            )
+            conn.execute(
+                "INSERT INTO index_meta (key, value) VALUES ('schema_version', ?)",
+                (SCHEMA_VERSION,),
             )
     finally:
         conn.close()
@@ -187,8 +281,11 @@ def ensure_index(db_path: str | Path, corpus_root: str | Path) -> bool:
             row = conn.execute(
                 "SELECT value FROM index_meta WHERE key = 'fingerprint'"
             ).fetchone()
+            schema = conn.execute(
+                "SELECT value FROM index_meta WHERE key = 'schema_version'"
+            ).fetchone()
             conn.close()
-            if row and row[0] == fingerprint:
+            if row and row[0] == fingerprint and schema and schema[0] == SCHEMA_VERSION:
                 return False
         except sqlite3.Error:
             pass

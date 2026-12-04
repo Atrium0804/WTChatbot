@@ -200,6 +200,70 @@ def test_snippet_bevat_query_term(corpus_dir: Path, db_path: Path):
     assert "training" in hits[0].snippet.lower() or "dinsdag" in hits[0].snippet.lower()
 
 
+# --- Chunking (#175) ---
+
+
+def test_chunk_text_splitst_op_koppen_en_harde_lengte():
+    content = "# A\n\n" + "woord " * 300 + "\n\n# B\n\nklein stukje"
+    chunks = index.chunk_text(content, max_len=900)
+    assert [k for k, _ in chunks] == ["A"] * (len(chunks) - 1) + ["B"]
+    assert all(len(tekst) <= 900 for _, tekst in chunks)
+    # de lange alinea is hard gesplitst, maar de tekst is niet verloren
+    assert "woord" in chunks[0][1]
+    assert chunks[-1] == ("B", "klein stukje")
+
+
+def test_lang_document_wordt_gechunkt_en_diep_tekst_is_zichtbaar(tmp_path: Path, db_path: Path):
+    """#175: een 85k-document als één row gaf alleen een 300-teken-snippet; na
+    chunking is de hele chunk (incl. het antwoord diep in het doc) de snippet."""
+    root = tmp_path / "knowledge-documents"
+    knwu = root / "knwu"
+    knwu.mkdir(parents=True)
+    doc = (
+        "# TITEL 20\n\n" + ("inleiding. " * 200)
+        + "\n\n## Hoofdstuk 1\n\n" + ("inschrijfgelden nihil 3,50 euro bijschrijven 120 uur. " * 40)
+    )
+    (knwu / "Groot - doc.md").write_text(doc, encoding="utf-8")
+    assert len(doc) > 3 * index.CHUNK_MAX_LEN  # ruim groter dan één chunk
+
+    index.build_index(db_path, root)
+    conn = index.connect(db_path)
+    rows = conn.execute(
+        "SELECT kopjespad, content FROM documents WHERE document = 'Groot - doc.md'"
+    ).fetchall()
+    conn.close()
+    assert len(rows) > 1  # gechunkt, niet één row
+    assert any(r["kopjespad"] == "TITEL 20›Hoofdstuk 1" for r in rows)
+
+    hits = search.zoek_knwu(db_path, "inschrijfgelden nihil 3,50 bijschrijven")
+    assert hits
+    # het antwoord diep in het document zit nu in de snippet (was: buiten venster)
+    assert "3,50" in hits[0].snippet
+    assert "120 uur" in hits[0].snippet
+
+
+def test_ensure_index_herbouwt_bij_oude_schema(corpus_dir: Path, db_path: Path):
+    """Een index zonder schema_version (v1, zonder kopjespad) wordt bij
+    ensure_index opnieuw opgebouwd — ook als de vingerafdruk gelijk is."""
+    import sqlite3
+
+    conn = sqlite3.connect(str(db_path))
+    conn.executescript(
+        "CREATE VIRTUAL TABLE documents USING fts5("
+        "corpus UNINDEXED, document UNINDEXED, version UNINDEXED, content);"
+        "CREATE TABLE index_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);"
+    )
+    fingerprint = index._index_fingerprint(corpus_dir, index._load_versions(corpus_dir))
+    conn.execute("INSERT INTO index_meta VALUES ('fingerprint', ?)", (fingerprint,))
+    conn.commit()
+    conn.close()
+
+    assert index.ensure_index(db_path, corpus_dir) is True  # schema_version ontbreekt -> rebuild
+    hits = search.zoek_knwu(db_path, "licentie U13")
+    assert hits
+    assert hits[0].kopjespad == "ALGEMENE BEPALINGEN"  # uit de kop van het fixture-doc
+
+
 # --- Herindexeren ---
 
 

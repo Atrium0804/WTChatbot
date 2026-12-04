@@ -621,9 +621,14 @@ def create_app(
             )
 
         try:
-            # net als in v1: taalniveau en eventuele bypass-feiten uit een
+            # net als in v1: taalniveau, datum en eventuele bypass-feiten uit een
             # aangenomen verzetaanbod gaan als contextregels mee de beurt in
-            system = f"{chat_agent.system_prompt()}\n\n{context.language_line(language_level)}"
+            # (#175: de datumregel is nodig voor de "geen data in het verleden"-regel
+            # in de sturende systeemprompt)
+            system = (
+                f"{chat_agent.system_prompt()}\n\n{context.language_line(language_level)}"
+                f"\n\n{context.date_line(today_date)}"
+            )
             user_message = message
             if turn.verzet_offer:
                 user_message = context.add_context(

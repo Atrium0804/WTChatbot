@@ -158,6 +158,33 @@ def test_iteratieplafond_telt_elke_chat_call():
     assert len(calls) == 2
 
 
+def test_laatste_iteratie_krijgt_geen_tools_en_moet_antwoorden():
+    """#175 force-answer: de laatste chat()-call draait zonder tool-definities,
+    zodat een model dat bleef tool-aanroepen alsnog een antwoord geeft."""
+    seen_tools: list[list] = []
+
+    def chat(system, turns, tools):
+        seen_tools.append(list(tools))
+        if len(seen_tools) < 3:
+            yield _call(f"call-{len(seen_tools)}")
+        else:
+            assert tools == []  # laatste ronde: geen tools
+            yield events.TextDelta("definitief antwoord")
+            yield events.Done()
+
+    result = turn_loop.run_turn(
+        chat,
+        system="s",
+        turns=[events.UserTurn("vraag")],
+        tools=[TOOL],
+        execute_tool=lambda call: "{}",
+        max_iterations=3,
+    )
+    assert result.answer == "definitief antwoord"
+    assert result.iterations == 3
+    assert [len(t) for t in seen_tools] == [1, 1, 0]
+
+
 def test_error_event_wordt_turn_error():
     with pytest.raises(turn_loop.TurnError, match="provider weigerde de call"):
         _run([[events.Error("provider weigerde de call")]])

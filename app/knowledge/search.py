@@ -28,13 +28,15 @@ _STOPWORDS = {
 
 @dataclass(frozen=True)
 class SearchHit:
-    """Een zoekresultaat met bronmetadata."""
+    """Een zoekresultaat met bronmetadata. `kopjespad` is het kopjespad van de
+    chunk binnen het document (#175, leeg bij tekst zonder koppen)."""
 
     corpus: str
     document: str
     version: str
     snippet: str
     rank: float
+    kopjespad: str = ""
 
 
 def _fts_query(user_query: str) -> str:
@@ -52,8 +54,15 @@ def _fts_query(user_query: str) -> str:
     return " OR ".join(f'"{t}"' for t in terms)
 
 
-def _snippet(content: str, query_terms: list[str], max_len: int = 300) -> str:
-    """Maak een leesbaar snippet rond de eerste treffer."""
+def _snippet(content: str, query_terms: list[str], max_len: int = 1200) -> str:
+    """Maak een leesbaar snippet rond de eerste treffer.
+
+    #175: content is een chunk (max. `index.CHUNK_MAX_LEN`), dus bij een chunk
+    binnen de max_len gaat de hele chunk terug — het model ziet het hele
+    antwoord, niet alleen een venster rond de eerste match.
+    """
+    if len(content) <= max_len:
+        return content.strip()
     lower = content.lower()
     best_pos = -1
     for term in query_terms:
@@ -97,7 +106,7 @@ def search_corpus(
     try:
         rows = conn.execute(
             """
-            SELECT corpus, document, version, content,
+            SELECT corpus, document, version, kopjespad, content,
                    bm25(documents) AS rank
             FROM documents
             WHERE documents MATCH ? AND corpus = ?
@@ -118,6 +127,7 @@ def search_corpus(
             version=row["version"],
             snippet=_snippet(row["content"], query_terms),
             rank=row["rank"],
+            kopjespad=row["kopjespad"] or "",
         )
         for row in rows
     ]

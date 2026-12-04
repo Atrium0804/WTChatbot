@@ -15,11 +15,13 @@ Het `knowledge`-package is het v2-kenniscomponent uit de componentkaart. Het bou
 
 | Functie | Signatuur | Betekenis |
 | --- | --- | --- |
-| `build_index` | `(db_path, corpus_root) -> int` | Wist en bouwt de FTS5-index opnieuw op uit `corpus_root`; geeft het aantal geïndexeerde documenten |
-| `ensure_index` | `(db_path, corpus_root) -> bool` | Herindexeert alleen als de vingerafdruk (bestands-mtime + `versions.json`) is gewijzigd; geeft `True` als opnieuw geïndexeerd |
-| `connect` | `(db_path) -> sqlite3.Connection` | Opent (en maakt aan) de FTS5-database met schema |
+| `build_index` | `(db_path, corpus_root) -> int` | Wist en bouwt de FTS5-index opnieuw op uit `corpus_root`; geeft het aantal geïndexeerde documenten (elke chunk is één row) |
+| `ensure_index` | `(db_path, corpus_root) -> bool` | Herindexeert alleen als de vingerafdruk (bestands-mtime + `versions.json`) of het `schema_version` is gewijzigd; geeft `True` als opnieuw geïndexeerd |
+| `connect` | `(db_path) -> sqlite3.Connection` | Opent (en maakt aan) de FTS5-database met schema; herbouwt een tabel uit een ouder schema (zonder `kopjespad`) |
+| `chunk_text` | `(content, max_len=CHUNK_MAX_LEN) -> list[(kopjespad, chunk)]` | Splitst markdown in chunks per kopjespad; lange alinea's worden hard op spaties gesplitst (#175) |
 | `CORPORA` | `tuple[str, ...]` | De vier corpusnamen: `("knwu", "regio", "club", "archief")` |
-| `IndexedDocument` | dataclass | Geïndexeerd document: `corpus`, `document`, `version`, `content` |
+| `SCHEMA_VERSION` / `CHUNK_MAX_LEN` | constanten | `"2"` resp. `900` — schema-bump forceert rebuild van oude indexen |
+| `IndexedDocument` | dataclass | Geïndexeerd bron-document: `corpus`, `document`, `version`, `content` |
 
 ### `knowledge.search`
 
@@ -30,7 +32,7 @@ Het `knowledge`-package is het v2-kenniscomponent uit de componentkaart. Het bou
 | `zoek_club` | `(db_path, query, *, limit=5) -> list[SearchHit]` | Zoek in het club-corpus (WTC Woerden documenten, ZMC) |
 | `zoek_archief` | `(db_path, query, *, limit=5) -> list[SearchHit]` | Zoek in het archief (oude versies) |
 | `search_corpus` | `(db_path, corpus, query, *, limit=5) -> list[SearchHit]` | Generieke zoekfunctie voor één corpus; gooit `ValueError` bij onbekend corpus |
-| `SearchHit` | dataclass | Zoekresultaat: `corpus`, `document`, `version`, `snippet`, `rank` |
+| `SearchHit` | dataclass | Zoekresultaat: `corpus`, `document`, `version`, `snippet`, `rank`, `kopjespad` (leeg bij tekst zonder koppen) |
 
 ## Hoe het werkt
 
@@ -47,9 +49,9 @@ flowchart LR
     ENSURE -->|vingerafdruk wijkt| BUILD
 ```
 
-1. **Indexeren** — `build_index` leegt de FTS5-tabel `documents` en vult haar met alle `.md`-, `.txt`- en `.pdf`-bestanden uit de vier corpusmappen (`knwu/`, `regio/`, `club/`, `archief/`). De map `review/` wordt overgeslagen. PDF's worden met pymupdf geëxtraheerd. De versie per document komt uit `versions.json` (wildcard-patronen); bij missende versie is de waarde `"onbekend"`.
-2. **Herindexeren** — `ensure_index` berekent een vingerafdruk over alle bronbestanden (mtime + grootte) en `versions.json`. Bij een **documentwissel** wijkt de vingerafdruk, en wordt de index automatisch opnieuw opgebouwd. Geen handmatige stap.
-3. **Zoeken** — `_fts_query` vertaalt een vrije vraag naar een FTS5 MATCH-query: stopwoorden en leestekens worden weggefilterd, de overige woorden worden met OR gekoppeld (recall boven precisie; bm25 rangschikt de treffers). `search_corpus` filtert op corpus en geeft `SearchHit`-resultaten met een snippet rond de eerste treffer.
+1. **Indexeren** — `build_index` leegt de FTS5-tabel `documents` en vult haar met alle `.md`-, `.txt`- en `.pdf`-bestanden uit de vier corpusmappen (`knwu/`, `regio/`, `club/`, `archief/`). De map `review/` wordt overgeslagen. PDF's worden met pymupdf geëxtraheerd. De versie per document komt uit `versions.json` (wildcard-patronen); bij missende versie is de waarde `"onbekend"`. **Chunking (#175)**: elk document wordt via `chunk_text` in stukken van max. `CHUNK_MAX_LEN` (900) tekens gesplitst per kopjespad; elke chunk is één FTS5-row met kolommen `corpus`/`document`/`version`/`kopjespad`/`content`.
+2. **Herindexeren** — `ensure_index` berekent een vingerafdruk over alle bronbestanden (mtime + grootte) en `versions.json`, plus `schema_version` in `index_meta`. Bij een **documentwissel** of een schema-wijziging wijkt die, en wordt de index automatisch opnieuw opgebouwd. Geen handmatige stap.
+3. **Zoeken** — `_fts_query` vertaalt een vrije vraag naar een FTS5 MATCH-query: stopwoorden en leestekens worden weggefilterd, de overige woorden worden met OR gekoppeld (recall boven precisie; bm25 rangschikt de treffers). `search_corpus` filtert op corpus en geeft `SearchHit`-resultaten; de `snippet` is de hele chunk (chunks zijn ≤ ~900 tekens), zodat het antwoord van een treffer altijd in de snippet zit — vóór #175 was het een 300-teken-venster in een dokument van soms 85k tekens.
 
 De **bronvolgorde** (KNWU-vragen uit `knwu`, regio-vragen uit `regio`, clubvragen uit `club`, wijzigingsvragen uit `archief`) wordt afgedwongen doordat de aanroeper de juiste `zoek_*`-functie kiest; het package zelf scopeert elke zoekopdracht strikt op één corpus.
 

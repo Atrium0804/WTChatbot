@@ -99,7 +99,7 @@ def test_zoek_knwu_vindt_alleen_knwu_documenten(fts_db):
     assert any("5,90" in h["snippet"] for h in result["hits"])
     assert all("Trainingen" not in h["document"] for h in result["hits"])
     doc = result["hits"][0]
-    assert set(doc.keys()) == {"document", "version", "snippet"}
+    assert set(doc.keys()) == {"document", "version", "snippet", "kopjespad"}  # #175: kopjespad per chunk
 
 
 def test_zoek_regio_club_en_archief_scoping(fts_db):

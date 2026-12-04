@@ -254,7 +254,12 @@ def run_entry_v2(entry: dict, v2: V2Setup, *, today: date, rules: dict) -> dict:
     "llm_calls", "first_output_ms"} — route/llm_calls/first_output_ms gaan over
     de laatste (gecheckte) beurt."""
     taalniveau = entry.get("taalniveau", "B1")
-    system = f"{chat_agent.system_prompt()}\n\n{context.language_line(taalniveau)}"
+    # net als in de app (#175): taalniveau én datum (hier de peildatum) in de
+    # system prompt — de datumregel is nodig voor date-afhankelijke antwoorden
+    system = (
+        f"{chat_agent.system_prompt()}\n\n{context.language_line(taalniveau)}"
+        f"\n\n{context.date_line(today)}"
+    )
     tools = chat_tools.tool_specs()
 
     def execute_tool(call: llm_events.ToolCall) -> str:

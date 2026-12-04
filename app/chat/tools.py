@@ -135,6 +135,7 @@ def _execute_zoek(
             {
                 "document": hit.document,
                 "version": hit.version,
+                "kopjespad": hit.kopjespad,
                 "snippet": hit.snippet,
             }
             for hit in hits

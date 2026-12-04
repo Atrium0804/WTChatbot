@@ -3,7 +3,9 @@
 De loop roept de provider-neutrale `chat()`-functie aan, consumeert de eigen
 events (`TextDelta`/`ToolCall`/`Done`/`Error`), voert tool-aanroepen zelf uit en
 stuurt de resultaten terug het gesprek in — tot `Done` of `Error`, begrensd door
-het iteratieplafond. Fasen worden ontleend aan deze eigen events via `on_event`
+het iteratieplafond. De laatste iteratie draait zonder tool-definities, zodat het
+model moet antwoorden in plaats van opnieuw tool-aanroepen te doen (#175).
+Fasen worden ontleend aan deze eigen events via `on_event`
 (zie chat/phases.py), niet aan provider-SSE-events.
 """
 
@@ -81,9 +83,13 @@ def run_turn(
     usage: Usage | None = None
     for iteration in range(1, max_iterations + 1):
         calls: list[ToolCall] = []
+        # #175: de laatste iteratie gaat zonder tool-definities, zodat het model
+        # geen tool-aanroep meer kán doen en moet antwoorden (force-answer) —
+        # in plaats van tot het iteratieplafond tool-rondes te blijven draaien
+        call_tools = tools if iteration < max_iterations else []
         call_started = time.monotonic()
         try:
-            for event in chat_fn(system, history, tools):
+            for event in chat_fn(system, history, call_tools):
                 if isinstance(event, Usage):
                     if usage is None:
                         usage = event

@@ -22,6 +22,7 @@ Per entry in `evalset`:
 | `vraag` | string | ja | Typische clubvraag |
 | `verwacht_antwoord` | string | ja | Kernfeiten, gescheiden door `;` — elk item moet in het antwoord voorkomen; binnen een item scheidt `\|` alternatieven (één match volstaat, sinds review 2026-11-30). Houd kernfeiten kort (één tot drie woorden of getallen) |
 | `bron` | string | ja, behalve bij`websearch` | `verheldering` | Verwachte bron (documentnaam of URL); bij `taalniveau: B2` moet die in een `Bron:`-regel van het antwoord staan, bij `B1` mag het antwoord géén `Bron:`-regel bevatten, ook niet bij `bypass`. Alternatieven scheiden met ` \| ` (één match volstaat) |
+| `bron_v2` | string | nee | (#175) Bron die bij `--flow v2` in plaats van `bron` geldt — v2 heeft geen websearch, dus een online bron kan niet als geraadpleegd in de `Bron:`-regel staan; gebruik hier het corpus-document dat de v2-agent citeert |
 | `versiedatum` | string | ja | Verwachte versie/datum van de bron |
 | `verwacht_marker` | string | nee | Marker die in de **ruwe agent-output** moet voorkomen, bijv. `[BRONCONFLICT]` (#47). De proxy stript de marker vóór de gebruiker hem ziet, dus in productie-antwoorden is hij weg; de eval-runner draait offline en ziet de ruwe output |
 | `niet_in_antwoord` | string | nee | Woorden gescheiden door `;` die NIET in het antwoord mogen staan, bv. termen uit een ongewenste routeringsvraag of overbodige verheldervragen. Zelfde tokenmatching als de kernfeiten |

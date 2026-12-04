@@ -1,0 +1,305 @@
+{
+  "summary": {
+    "flow": "v2",
+    "selectie": "snel",
+    "uitgesloten_voor_v2": [],
+    "totaal": 5,
+    "ok": 2,
+    "pct": 40.0,
+    "per_categorie": {
+      "regio": {
+        "ok": 1,
+        "totaal": 2,
+        "pct": 50.0
+      },
+      "knwu": {
+        "ok": 0,
+        "totaal": 2,
+        "pct": 0.0
+      },
+      "club": {
+        "ok": 1,
+        "totaal": 1,
+        "pct": 100.0
+      }
+    },
+    "per_route": {
+      "agent": {
+        "n": 5,
+        "ok": 2,
+        "gemiddelde_duur_ms": 16556.4,
+        "llm_calls_totaal": 15
+      }
+    },
+    "harde_gate": {
+      "types": [
+        "websearch"
+      ],
+      "ok": 0,
+      "totaal": 0
+    },
+    "gate_gehaald": false
+  },
+  "resultaten": [
+    {
+      "id": "knwu-inschrijfgeld-jeugd",
+      "categorie": "knwu",
+      "type": "standaard",
+      "taalniveau": "B2",
+      "ok": false,
+      "bron_gevonden": "Nationale_Besluiten_20260918 - 1. ALGEMEEN.md, versie 2026-09-18; Nationale_Besluiten_20260918 - 2. WEGWIELRENNEN.md, versie 2026-09-18; Handboek Veldrijden Jeugd 2026-2027.md, versie 2026-09-18; MNC 2026 Hans vd Hengelcompetitie - wegwielrennen.pdf, versie 2026",
+      "bron_ok": true,
+      "missende_kernfeiten": [
+        "nihil"
+      ],
+      "verboden_gevonden": [],
+      "agent_ok": true,
+      "verwachte_agent": "",
+      "route": "agent",
+      "verwachte_route": "",
+      "route_ok": true,
+      "verwacht_tool_aanroep": null,
+      "tool_ok": true,
+      "function_calls_laatste_beurt": [
+        "zoek_regio",
+        "zoek_regio",
+        "zoek_regio",
+        "zoek_knwu",
+        "zoek_knwu",
+        "zoek_knwu",
+        "zoek_knwu"
+      ],
+      "agents_laatste_beurt": [],
+      "beurten": [],
+      "vraag": "Wat zijn de geadviseerde inschrijfgelden voor jeugd- en nieuwelingenwedstrijden en wat geldt bij bijschrijven?",
+      "verwacht_antwoord": "nihil; 3,50; 120 uur; 10",
+      "verwachte_bron": "Nationale_Besluiten_20260918",
+      "versiedatum": "2026-09-18",
+      "niet_in_antwoord": "",
+      "verwacht_marker": "",
+      "marker_gevonden": false,
+      "antwoord": " is het overzicht van de geadviseerde inschrijfgelden en de regels voor bijschrijven:\n\n**Geadviseerde inschrijfgelden (per renner per dag/wedstrijdonderdeel, inclusief afdracht aan de KNWU) — wegwielrennen:**\n- U17 (Nieuwelingen): € 3,50 bij een criterium of individuele tijdrit; € 10,00 bij een één- of meerdaagse wegwedstrijd (geen competitie)\n- Jeugd U7–U15: hiervoor publiceert de KNWU een geadviseerd bedrag in dezelfde tabel; het exacte bedrag voor deze categorie staat niet sluitend in mijn opgehaalde bronnen.\n\n**Veldrijden (jeugd):** maximaal € 5,00 per wedstrijd; het inschrijfgeld wordt door de organisatie bepaald en is verwerkt in de inschrijfmodule.\n\n**Regionale competitie:** deelname aan de MNC wegwielrennen (In Memoriam Hans van den Hengel-competitie) is voor jeugdrenners kosteloos.\n\n**Bijschrijven:**\n- De bijschrijfperiode start 120 uur (5 dagen) voor aanvang van de wedstrijd. Bij bijschrijven binnen die 120 uur mag de organisator het inschrijfgeld verhogen met maximaal € 10,00 — dit geldt ook voor de jeugd — en dit bedrag vervalt aan de organisator.\n- Bij criteriums is bijschrijven mogelijk tot 30 minuten voor de wedstrijd; bij een jeugdveldrit tot uiterlijk 45 minuten voor de start van de betreffende categorie, tenzij anders bepaald. Bij bijschrijven bij een veldrit geldt een bedrag van € 5,00, en je start achteraan.\n\nBron: Nationale_Besluiten_20260918 - 1. ALGEMEEN.md, versie 2026-09-18; Nationale_Besluiten_20260918 - 2. WEGWIELRENNEN.md, versie 2026-09-18; Handboek Veldrijden Jeugd 2026-2027.md, versie 2026-09-18; MNC 2026 Hans vd Hengelcompetitie - wegwielrennen.pdf, versie 2026",
+      "trace": [
+        {
+          "vraag": "Wat zijn de geadviseerde inschrijfgelden voor jeugd- en nieuwelingenwedstrijden en wat geldt bij bijschrijven?",
+          "route": "agent",
+          "function_calls": [
+            "zoek_regio",
+            "zoek_regio",
+            "zoek_regio",
+            "zoek_knwu",
+            "zoek_knwu",
+            "zoek_knwu",
+            "zoek_knwu"
+          ],
+          "duur_ms": 38000.0
+        }
+      ],
+      "route_reden": "v2_turn_loop",
+      "duur_ms": 38016.0,
+      "llm_calls": 5,
+      "intake_ms": 0.0,
+      "first_output_ms": 2905.9999999954016
+    },
+    {
+      "id": "knwu-actuele-versie-titel20",
+      "categorie": "knwu",
+      "type": "standaard",
+      "taalniveau": "B2",
+      "ok": false,
+      "bron_gevonden": "TITEL_20-Jeugdwielrennen_20260921 - ALGEMENE BEPALINGEN.md, versie 2026-09-21",
+      "bron_ok": false,
+      "missende_kernfeiten": [],
+      "verboden_gevonden": [],
+      "agent_ok": true,
+      "verwachte_agent": "",
+      "route": "agent",
+      "verwachte_route": "",
+      "route_ok": true,
+      "verwacht_tool_aanroep": null,
+      "tool_ok": true,
+      "function_calls_laatste_beurt": [
+        "zoek_knwu",
+        "zoek_knwu"
+      ],
+      "agents_laatste_beurt": [],
+      "beurten": [],
+      "vraag": "Welke versie van Titel 20 Jeugdwielrennen is leidend en waar controleer ik dat?",
+      "verwacht_antwoord": "21 september 2026; kenniscentrum",
+      "verwachte_bron": "kenniscentrum.knwu.nl/regelgeving",
+      "versiedatum": "2026-09-21",
+      "niet_in_antwoord": "",
+      "verwacht_marker": "",
+      "marker_gevonden": false,
+      "antwoord": " leidende versie van Titel 20 Jeugdwielrennen is **versie 2026-09-21** (versie per 21 september 2026), zoals opgenomen in de actuele KNWU-reglementen.\n\nDe actuele stand van de regelgeving controleer je zelf op https://kenniscentrum.knwu.nl/regelgeving — die pagina geeft de op dat moment geldige versie. (Zoeken op het web is in deze fase van Wielie niet beschikbaar; jij kunt die pagina zelf raadplegen.)\n\nBron: TITEL_20-Jeugdwielrennen_20260921 - ALGEMENE BEPALINGEN.md, versie 2026-09-21",
+      "trace": [
+        {
+          "vraag": "Welke versie van Titel 20 Jeugdwielrennen is leidend en waar controleer ik dat?",
+          "route": "agent",
+          "function_calls": [
+            "zoek_knwu",
+            "zoek_knwu"
+          ],
+          "duur_ms": 7516.0
+        }
+      ],
+      "route_reden": "v2_turn_loop",
+      "duur_ms": 7516.0,
+      "llm_calls": 2,
+      "intake_ms": 0.0,
+      "first_output_ms": 2062.999999994645
+    },
+    {
+      "id": "regio-hvh-kalender-2026",
+      "categorie": "regio",
+      "type": "standaard",
+      "taalniveau": "B2",
+      "ok": true,
+      "bron_gevonden": "MNC 2026 Hans vd Hengelcompetitie - wegwielrennen.pdf, versie 2026",
+      "bron_ok": true,
+      "missende_kernfeiten": [],
+      "verboden_gevonden": [],
+      "agent_ok": true,
+      "verwachte_agent": "",
+      "route": "agent",
+      "verwachte_route": "direct-regio",
+      "route_ok": true,
+      "verwacht_tool_aanroep": null,
+      "tool_ok": true,
+      "function_calls_laatste_beurt": [
+        "zoek_regio",
+        "zoek_regio",
+        "zoek_regio"
+      ],
+      "agents_laatste_beurt": [],
+      "beurten": [],
+      "vraag": "Wanneer loopt de In Memoriam Hans van den Hengel jeugdcompetitie 2026?",
+      "verwacht_antwoord": "afgelopen | verreden; geen toekomstige",
+      "verwachte_bron": "MNC 2026 Hans vd Hengelcompetitie - wegwielrennen | knwumidden.nl/competities",
+      "versiedatum": "2026",
+      "niet_in_antwoord": "29 maart; 27 september",
+      "verwacht_marker": "",
+      "marker_gevonden": false,
+      "antwoord": " Memoriam Hans van den Hengel-jeugdcompetitie 2026 (MNC wegwielrennen) is afgelopen. Ik vind geen toekomstige data in mijn bronnen.\n\nBron: MNC 2026 Hans vd Hengelcompetitie - wegwielrennen.pdf, versie 2026",
+      "trace": [
+        {
+          "vraag": "Wanneer loopt de In Memoriam Hans van den Hengel jeugdcompetitie 2026?",
+          "route": "agent",
+          "function_calls": [
+            "zoek_regio",
+            "zoek_regio",
+            "zoek_regio"
+          ],
+          "duur_ms": 14047.0
+        }
+      ],
+      "route_reden": "v2_turn_loop",
+      "duur_ms": 14047.0,
+      "llm_calls": 3,
+      "intake_ms": 0.0,
+      "first_output_ms": 7828.000000001339
+    },
+    {
+      "id": "regio-techniekwedstrijden-2026",
+      "categorie": "regio",
+      "type": "standaard",
+      "taalniveau": "B2",
+      "ok": false,
+      "bron_gevonden": "MNC 2026 Hans vd Hengelcompetitie - wegwielrennen.pdf, versie 2026",
+      "bron_ok": true,
+      "missende_kernfeiten": [
+        "ja"
+      ],
+      "verboden_gevonden": [],
+      "agent_ok": true,
+      "verwachte_agent": "",
+      "route": "agent",
+      "verwachte_route": "",
+      "route_ok": true,
+      "verwacht_tool_aanroep": null,
+      "tool_ok": true,
+      "function_calls_laatste_beurt": [
+        "zoek_regio",
+        "zoek_regio",
+        "zoek_regio",
+        "zoek_regio"
+      ],
+      "agents_laatste_beurt": [],
+      "beurten": [],
+      "vraag": "Zijn er in 2026 techniek- of vaardigheidswedstrijden voor de jeugd in regio Midden?",
+      "verwacht_antwoord": "ja; techniekparcours",
+      "verwachte_bron": "MNC 2026 Hans vd Hengelcompetitie - wegwielrennen | knwumidden.nl",
+      "versiedatum": "2026",
+      "niet_in_antwoord": "",
+      "verwacht_marker": "",
+      "marker_gevonden": false,
+      "antwoord": ", techniekparcours is een toegestane wedstrijdvorm in de MNC wegwielrennen 2026, maar in de wedstrijdkalender van 2026 staat geen techniek- of vaardigheidswedstrijd alszodanig gepland. De twee wedstrijden met de aanduiding \"alternatieve wedstrijdvorm\" — bij WV het Stadion in Utrecht op zondag 29 maart 2026 en op zondag 17 mei 2026 — liggen inmiddels in het verleden. Alle overige wedstrijden in de MNC wegwielrennen 2026 (criteriums, puntenkoers, ploegentijdrit en het eindtoernooi op zondag 27 september 2026) zijn ebenfalls voorbij. Ik vind geen toekomstige techniek- of vaardigheidswedstrijd in mijn bronnen.\n\nBron: MNC 2026 Hans vd Hengelcompetitie - wegwielrennen.pdf, versie 2026",
+      "trace": [
+        {
+          "vraag": "Zijn er in 2026 techniek- of vaardigheidswedstrijden voor de jeugd in regio Midden?",
+          "route": "agent",
+          "function_calls": [
+            "zoek_regio",
+            "zoek_regio",
+            "zoek_regio",
+            "zoek_regio"
+          ],
+          "duur_ms": 18609.0
+        }
+      ],
+      "route_reden": "v2_turn_loop",
+      "duur_ms": 18609.0,
+      "llm_calls": 3,
+      "intake_ms": 0.0,
+      "first_output_ms": 3141.0000000032596
+    },
+    {
+      "id": "club-vertrouwenspersoon",
+      "categorie": "club",
+      "type": "standaard",
+      "taalniveau": "B2",
+      "ok": true,
+      "bron_gevonden": "WTC Woerden - Contactpersonen 2026-11-05.md, versie 2026-11-05",
+      "bron_ok": true,
+      "missende_kernfeiten": [],
+      "verboden_gevonden": [],
+      "agent_ok": true,
+      "verwachte_agent": "",
+      "route": "agent",
+      "verwachte_route": "",
+      "route_ok": true,
+      "verwacht_tool_aanroep": null,
+      "tool_ok": true,
+      "function_calls_laatste_beurt": [
+        "zoek_club",
+        "zoek_club"
+      ],
+      "agents_laatste_beurt": [],
+      "beurten": [],
+      "vraag": "Wie is de vertrouwenspersoon bij WTC Woerden en hoe bereik ik die?",
+      "verwacht_antwoord": "Ayan Dijkstra; ayan.dijkstra@gmail.com",
+      "verwachte_bron": "wtcwoerden.nl?page=607 | WTC Woerden - Contactpersonen",
+      "versiedatum": "2026",
+      "niet_in_antwoord": "",
+      "verwacht_marker": "",
+      "marker_gevonden": false,
+      "antwoord": "enspersoon van WTC Woerden is Ayan Dijkstra. Je bereikt haar via ayan.dijkstra@gmail.com. Bij haar kun je terecht als je binnen de vereniging te maken krijgt met grensoverschrijdend gedrag, of als er iets speelt dat je niet met je trainer, begeleider of het bestuur kunt of wilt bespreken. Een gesprek met haar is vertrouwelijk, behalve bij een ernstig strafbaar feit.\n\nBron: WTC Woerden - Contactpersonen 2026-11-05.md, versie 2026-11-05",
+      "trace": [
+        {
+          "vraag": "Wie is de vertrouwenspersoon bij WTC Woerden en hoe bereik ik die?",
+          "route": "agent",
+          "function_calls": [
+            "zoek_club",
+            "zoek_club"
+          ],
+          "duur_ms": 4594.0
+        }
+      ],
+      "route_reden": "v2_turn_loop",
+      "duur_ms": 4594.0,
+      "llm_calls": 2,
+      "intake_ms": 0.0,
+      "first_output_ms": 1813.0000000019209
+    }
+  ]
+}

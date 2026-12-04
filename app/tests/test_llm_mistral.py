@@ -139,6 +139,42 @@ def test_reasoning_uit_config_in_body():
     assert post.call_args.kwargs["json"]["reasoning_effort"] == "medium"
 
 
+def test_list_content_eerste_chunk_verliest_geen_prefix():
+    """#175: Mistral streamt content soms als lijst parts — het eerste chunk is
+    dan bv. [thinking, text]. Alleen text-delen overnemen; het begin van het
+    antwoord mag niet verloren gaan (live capture: 'Ja, dit' zat in zo'n list)."""
+    lines = [
+        _chunk({"content": [{"type": "thinking", "thinking": [{"type": "text", "text": "even"}]},
+                            {"type": "text", "text": "Ja, dit"}]}),
+        _chunk({"content": " is de test"}),
+        _chunk({}, finish_reason="stop"),
+        "data: [DONE]",
+    ]
+    with patch("requests.post", return_value=FakeResp(lines)):
+        result = _collect(_adapter())
+    assert result == [
+        events.TextDelta("Ja, dit"),
+        events.TextDelta(" is de test"),
+        events.Done(),
+    ]
+
+
+def test_bytes_regels_met_multibyte_teken_decoden_correct():
+    """#175: de adapter leest bytes per SSE-regel en decodeert pas per complete
+    regel — een multibyte teken (–) mag niet als U+FFFD eindigen."""
+    lines = [
+        ("data: " + json.dumps({"choices": [{"index": 0, "delta": {"content": "test – met"}}]})).encode("utf-8"),
+        ("data: " + json.dumps({"choices": [{"index": 0, "delta": {"content": " streepje"}}], "finish_reason": "stop"})).encode("utf-8"),
+        b"data: [DONE]",
+    ]
+    with patch("requests.post", return_value=FakeResp(lines)):
+        result = _collect(_adapter())
+    assert [e for e in result if isinstance(e, events.TextDelta)] == [
+        events.TextDelta("test – met"),
+        events.TextDelta(" streepje"),
+    ]
+
+
 def test_tool_call_stream_wordt_toolcall_zonder_done():
     # argumenten komen gefragmenteerd binnen; id en naam maar één keer
     lines = [

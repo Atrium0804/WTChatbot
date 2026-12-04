@@ -858,10 +858,15 @@ def check_entry(
     # issue #52) moet de bron in een "Bron:"-regel staan; bij B1 mag het
     # antwoord géén Bron-regel bevatten; alleen B2-antwoorden tonen een bron.
     level = entry.get("taalniveau", "B1")
+    # #175: bij flow=v2 kan een aparte bron verwacht zijn (bron_v2), bv. omdat
+    # v2 geen websearch heeft en een online bron niet als geraadpleegd citeert
+    bron_verwacht = entry.get("bron", "")
+    if flow == "v2" and entry.get("bron_v2"):
+        bron_verwacht = entry["bron_v2"]
     if entry.get("type") == "verheldering":
         bron_ok = True
     elif level == "B2":
-        bron_ok = bron_match(entry.get("bron", ""), bron_line)
+        bron_ok = bron_match(bron_verwacht, bron_line)
     else:
         bron_ok = bron_line == ""
     agents_laatste_beurt = trace[-1].get("agents", []) if trace else []
@@ -911,7 +916,7 @@ def check_entry(
         "beurten": entry.get("beurten", []),
         "vraag": entry["vraag"],
         "verwacht_antwoord": entry["verwacht_antwoord"],
-        "verwachte_bron": entry.get("bron", ""),
+        "verwachte_bron": bron_verwacht,
         "versiedatum": entry.get("versiedatum", ""),
         "niet_in_antwoord": entry.get("niet_in_antwoord", ""),
         "verwacht_marker": marker,

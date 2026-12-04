@@ -136,7 +136,10 @@ def _stream(
     saw_finish = False
     usage: Usage | None = None
     try:
-        for raw in resp.iter_lines(decode_unicode=True):
+        # #175: lees bytes per regel en decodeer elke complete regel als UTF-8 —
+        # iter_lines(decode_unicode=True) decodeert per netwerk-chunk, waardoor een
+        # multibyte teken dat over een chunk-grens split U+FFFD wordt
+        for raw in resp.iter_lines(decode_unicode=False):
             line = raw.decode("utf-8") if isinstance(raw, bytes) else raw
             if not line or not line.startswith("data:"):
                 continue
@@ -163,6 +166,18 @@ def _stream(
                 content = delta.get("content")
                 if isinstance(content, str) and content:
                     yield TextDelta(content)
+                elif isinstance(content, list):
+                    # #175: Mistral streamt content soms als lijst parts — het
+                    # EERSTE chunk is dan bv. [thinking, text]; alleen de
+                    # text-delen overnemen, anders gaat het begin van het
+                    # antwoord verloren (alleen str-content werd geaccepteerd)
+                    text = "".join(
+                        part.get("text", "")
+                        for part in content
+                        if isinstance(part, dict) and part.get("type") == "text"
+                    )
+                    if text:
+                        yield TextDelta(text)
                 for tc in delta.get("tool_calls") or []:
                     index = tc.get("index", 0)
                     call = calls.setdefault(index, {"id": "", "name": "", "args": []})

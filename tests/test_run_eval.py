@@ -1360,6 +1360,9 @@ class V2FlowTests(unittest.TestCase):
         self.assertIsNotNone(run["first_output_ms"])
         self.assertIn("taalniveau: B2", seen["system"])
         self.assertIn("bronvolgorde", seen["system"].lower())
+        # #175: de datum (peildatum) zit in de v2-system prompt van de runner
+        self.assertIn("Vandaag is het", seen["system"])
+        self.assertIn("9 november 2026", seen["system"])
         self.assertEqual(
             seen["tools"],
             ["zoek_knwu", "zoek_regio", "zoek_club", "zoek_archief", "bereken_verzet"],
@@ -1509,6 +1512,24 @@ class V2FlowTests(unittest.TestCase):
         self.assertEqual(agent["route"], "agent")
         self.assertEqual(agent["llm_calls"], 1)
         self.assertIsNotNone(agent["first_output_ms"])
+
+    def test_bron_v2_wordt_gebruikt_bij_flow_v2(self) -> None:
+        # #175: knwu-actuele-versie-titel20 heeft bron_v2 (v2 citeert het corpus-doc,
+        # geen websearch-bron in de Bron-regel)
+        e = self.entries["knwu-actuele-versie-titel20"]
+        self.assertEqual(e.get("bron_v2"), "TITEL_20-Jeugdwielrennen_20260921")
+        antwoord = (
+            "De leidende versie is van 21 september 2026; controleer via het kenniscentrum.\n\n"
+            "Bron: TITEL_20-Jeugdwielrennen_20260921 - ALGEMENE BEPALINGEN.md, versie 2026-09-21"
+        )
+        r_v2 = run_eval.check_entry(e, antwoord, [], route="agent", flow="v2")
+        self.assertTrue(r_v2["ok"], r_v2)
+        self.assertTrue(r_v2["bron_ok"])
+        self.assertEqual(r_v2["verwachte_bron"], "TITEL_20-Jeugdwielrennen_20260921")
+        # bij v1 geldt de originele (websearch-)bron en faalt dit corpus-antwoord
+        r_v1 = run_eval.check_entry(e, antwoord, [], route="direct-knwu", flow="v1")
+        self.assertFalse(r_v1["bron_ok"])
+        self.assertEqual(r_v1["verwachte_bron"], "kenniscentrum.knwu.nl/regelgeving")
 
     def test_main_flow_v1_sluit_niets_uit(self) -> None:
         import tempfile

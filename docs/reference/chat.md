@@ -15,7 +15,8 @@ Het `chat`-package is het v2-gesprekcomponent uit de componentkaart: de app-zijd
 
 | Functie / type | Signatuur | Betekenis |
 | --- | --- | --- |
-| `run_turn` | `(chat_fn, *, system, turns, tools, execute_tool, max_iterations, on_event=None) -> TurnResult` | Draait één gebruikersbeurt door de turn-loop; `execute_tool(call)` geeft het toolresultaat als tekst |
+| `run_turn` | `(chat_fn, *, system, turns, tools, execute_tool, max_iterations, on_event=None) -> TurnResult` | Draait één gebruikersbeurt door de turn-loop; `execute_tool(call)` geeft het toolresultaat als tekst. Vanaf iteratie `max_iterations` geforceerd zonder tools (met `FORCE_ANSWER_MESSAGE`); tool-calls in die ronde leiden tot één extra geforceerde ronde vóór `IterationLimitExceeded` |
+| `FORCE_ANSWER_MESSAGE` | constante | De instructie die in de geforceerde ronde als laatste user-bericht mee gaat (#175) |
 | `TurnResult` | dataclass | `answer`, `tool_calls` (tuple `ExecutedTool`), `iterations`, en sinds v2-7 (#174) de performance-meting: `llm_ms`, `tool_ms`, `first_output_ms` (tijd tot eerste zichtbaar event; `None` als er geen was) en `usage` (som van de `Usage`-events) |
 | `TurnError` / `IterationLimitExceeded` | excepties | Gefaalde beurt (Error-event, gestrande stream, leeg antwoord) / iteratieplafond bereikt |
 
@@ -68,7 +69,7 @@ flowchart LR
 
 1. **Systeemprompt** — `chat/prompts/agent-system.md` is de ene sturende prompt (gedestilleerd uit `scripts/prompts/` v1: `_shared.md` + router + experts). Prompt steering wijst per vraagtype de juiste corpus-tool aan volgens de bronvolgorde: KNWU-vragen alleen `zoek_knwu`, regio-vragen eerst `zoek_regio` met fallback `zoek_knwu`, clubvragen alleen `zoek_club`, wijzigingsvragen alleen `zoek_archief` (nooit bij actuele vragen). Websearch-vragen krijgen in fase 1 een uitleg in plaats van een zoekresultaat.
 2. **Tools** — `chat/tools.py` definieert de specs en voert ze uit: de `zoek_*`-tools halen treffers op via `knowledge/search.py` over de FTS5-index (`KNOWLEDGE_DB_PATH`, opgebouwd uit `KNOWLEDGE_CORPUS_ROOT`); `bereken_verzet` delegateert naar `domain/verzet_tool.py` (gedeeld met de v1-flow, hergebruik van de deterministische kern `domain/verzet_advies.py`). Toolresultaten zijn JSON; fouten gaan als `{"error": ...}` terug het gesprek in.
-3. **Turn-loop** — `run_turn` stuurt system-prompt + turns + tool-specs naar de adapter, voert `ToolCall`s zelf uit via `execute_tool` en herhaalt tot `Done`/`Error`, maximaal `TURN_MAX_ITERATIONS` chat-calls. De **laatste** iteratie draait zonder tool-definities, zodat het model moet antwoorden in plaats van opnieuw tool-aanroepen te doen (#175). De v2-system-prompt is `system_prompt()` + taalniveauregel + datumregel (`web/context.py`), net als in v1 (#175). Sinds v2-7 (#174) meet de loop daarbij de duur van alle chat-calls en tool-uitvoeringen, het moment van de eerste zichtbare output en het tokenverbruik (`Usage`-events) — die reizen mee op het `TurnResult` naar de performance-store ([feedback reference](feedback.md)).
+3. **Turn-loop** — `run_turn` stuurt system-prompt + turns + tool-specs naar de adapter, voert `ToolCall`s zelf uit via `execute_tool` en herhaalt tot `Done`/`Error`, maximaal `TURN_MAX_ITERATIONS` chat-calls. Vanaf de **laatste** iteratie draait de call geforceerd zonder tool-definities, met `FORCE_ANSWER_MESSAGE` als laatste user-bericht, zodat het model moet antwoorden in plaats van opnieuw tool-aanroepen te doen (#175). Blijft het model tóch tool-aanroepen doen in die geforceerde ronde, dan worden die uitgevoerd en volgt nog één extra geforceerde ronde (totaal maximaal `TURN_MAX_ITERATIONS + 1` chat-calls); pas als ook die ronde tool-aanroepen oplevert, raise `IterationLimitExceeded`. De v2-system-prompt is `system_prompt()` + taalniveauregel + datumregel (`web/context.py`); de bericht-gebonden contextregels (categorie bij geboortejaar, geslacht, oude aanduidingen) gaan via `context.message_context_lines` onder het user-bericht mee, net als in v1 (#175). Sinds v2-7 (#174) meet de loop daarbij de duur van alle chat-calls en tool-uitvoeringen, het moment van de eerste zichtbare output en het tokenverbruik (`Usage`-events) — die reizen mee op het `TurnResult` naar de performance-store ([feedback reference](feedback.md)).
 4. **Fasen** — elke event wordt gemapt naar een fase-tekst; `web/main.py` zet die in `job["phase"]` en de GUI pollt `/chat/status` zoals in v1.
 5. **Conversation-store (#173)** — `web/main.py` slaat na elke geslaagde v2-beurt de vraag + het (van `[BRONCONFLICT]`-markers gezuiverde) antwoord op via `save_turn` en geeft vóór de beurt de eerdere beurten uit `turns` mee als `UserTurn`/`AssistantTurn`. Ook directe 200-beurten (bypass, aanvullingsvraag) staan in de store — alle beurten van het gesprek dus. Vervolgvragen houden daarmee context, ook na herstart van de app — er is geen platformconversatie-id nodig. Bij `FLOW=v2` initialiseert en purgt `create_app` de store bij het opstarten; de purge herhaalt bij elke feedback-POST (zelfde cadans als de feedback-retentie).
 
@@ -77,7 +78,7 @@ flowchart LR
 | Env-var | Default | Betekenis |
 | --- | --- | --- |
 | `FLOW` | `v1` | `v2` schakelt de turn-loop in (zie componentkaart) |
-| `TURN_MAX_ITERATIONS` | `5` | Iteratieplafond per beurt (aantal chat()-calls incl. tool-rondes) |
+| `TURN_MAX_ITERATIONS` | `5` | Iteratieplafond per beurt: aantal chat()-calls incl. tool-rondes; de geforceerde answer-ronde (zonder tools) telt daar als `+1` bovenop (#175) |
 | `KNOWLEDGE_DB_PATH` | `app/data/knowledge-fts.db` | Pad van de FTS5-index-database |
 | `KNOWLEDGE_CORPUS_ROOT` | `knowledge-documents/` naast `app/` | Corpus-root; in docker `/srv/knowledge-documents` (read-only mount) |
 | `CONVERSATION_RETENTION_DAYS` | `2` | Retentie van de conversation-store; daarna purge op gespreksniveau (#173). Korter dan de 30 dagen van de feedback-retentie: een gesprek leeft maar één browsersessie |
@@ -88,7 +89,7 @@ Bij `FLOW=v2` bouwt `create_app` bij het opstarten de FTS5-index op via `knowled
 
 | Bestand | Dekt |
 | --- | --- |
-| `app/tests/test_turn_loop.py` | tool-loop, iteratieplafond, fasen uit eigen events (incl. `Usage` → geen fase-wissel), foutpaden, performance-metingen op `TurnResult` — via de fake adapter, geen netwerk |
+| `app/tests/test_turn_loop.py` | tool-loop, force-answer (geforceerde ronde zonder tools + instructie, extra ronde na tool-calls in de geforceerde ronde), iteratieplafond, fasen uit eigen events (incl. `Usage` → geen fase-wissel), foutpaden, performance-metingen op `TurnResult` — via de fake adapter, geen netwerk |
 | `app/tests/test_phases.py` | fase-mapping per event-type |
 | `app/tests/test_agent_tools.py` | #172: tool-specs, corpus-scoping per `zoek_*`, `bereken_verzet` rekenkundig correct via de tool, bronvolgorde via gescripte tool-calls (regio→knwu-fallback, archief alleen bij wijzigingsvragen, websearch-uitleg), sturende-prompt-inhoud, smoke-test tegen het echte model (`SMOKE=1 pytest -m smoke`) |
 | `app/tests/test_conversation_store.py` | #173: opslag en volgorde van beurten, purge op gespreksniveau, idempotente init — feedback-store-testpatroon |

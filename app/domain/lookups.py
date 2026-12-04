@@ -1096,9 +1096,10 @@ def render_clarification(needs_input: NeedsInputForBypass) -> str:
     evidence = needs_input.evidence
     if evidence.explicit_birth_years:
         years = " of ".join(str(year) for year in evidence.explicit_birth_years)
-        question = f"Gaat het om geboortejaar {years}?"
+        question = f"Is hij/zij geboren in {years}?"
     else:
-        question = "Van welk geboortejaar gaat het?"
+        # zelfde kale vraag als de sturende systeemprompt voorschrijft (#175)
+        question = "In welk jaar is hij/zij geboren?"
     return (
         "Om je vraag te beantwoorden heb ik nog één gegeven nodig: "
         f"**{question}**\n\n"

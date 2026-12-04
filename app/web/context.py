@@ -18,7 +18,9 @@ deterministische contextregels toe onder het bericht van de gebruiker:
   "nieuwelingen") of een aanduiding uit de KNWU-wedstrijdkalender
   ("MU12, VU13"): de nieuwe leeftijdscategorie (issue #61).
 Eval-runner (eval/run_eval.py) gebruikt dezelfde functies, zodat de eval
-de productie-input spiegelt.
+de productie-input spiegelt. De v2-flow (#175) zet taalniveau en datum in de
+system prompt en voegt via `message_context_lines` dezelfde bericht-gebonden
+regels onder het user-bericht als v1.
 """
 
 import re
@@ -226,16 +228,16 @@ def unknown_birth_year_line(age: int, today: date) -> str:
     )
 
 
-def build_context_lines(
-    message: str,
-    today: date,
-    rules: dict,
-    new_conversation: bool,
-    language_level: str = "B1",
-) -> list[str]:
-    lines = [language_line(language_level)]
-    if new_conversation:
-        lines.append(date_line(today))
+def message_context_lines(message: str, today: date, rules: dict) -> list[str]:
+    """Contextregels die alléén afhangen van het bericht (géén taal/datumregel).
+
+    Geboortejaar -> categorie/licentie, leeftijd in jaren -> geboortejaar
+    onbekend (#82), geslachtswoord -> geslacht, oude/kalender-aanduidingen ->
+    nieuwe categorie. De v1-flow voegt deze onder elk bericht via
+    `build_context_lines`; de v2-flow (#175) zet taal + datum in de system
+    prompt en gebruikt deze functie voor de regels onder het user-bericht.
+    """
+    lines: list[str] = []
     birth_years = find_birth_years(message, today, rules)
     for birth_year in birth_years:
         lines.append(category_line(birth_year, today, rules))
@@ -247,6 +249,20 @@ def build_context_lines(
     if gender is not None:
         lines.append(gender_line(gender))
     lines.extend(old_designation_lines(message, rules))
+    return lines
+
+
+def build_context_lines(
+    message: str,
+    today: date,
+    rules: dict,
+    new_conversation: bool,
+    language_level: str = "B1",
+) -> list[str]:
+    lines = [language_line(language_level)]
+    if new_conversation:
+        lines.append(date_line(today))
+    lines.extend(message_context_lines(message, today, rules))
     return lines
 
 

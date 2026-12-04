@@ -629,11 +629,13 @@ def create_app(
                 f"{chat_agent.system_prompt()}\n\n{context.language_line(language_level)}"
                 f"\n\n{context.date_line(today_date)}"
             )
-            user_message = message
+            # #175: dezelfde bericht-contextregels als in v1 gaan onder het bericht
+            # mee (categorie bij een geboortejaar, geslacht bij "zoon", oude
+            # aanduidingen); taalniveau + datum staan al in de system prompt
+            context_lines = context.message_context_lines(message, today_date, category_rules)
             if turn.verzet_offer:
-                user_message = context.add_context(
-                    message, lookups.verzet_offer_context(turn.verzet_offer)
-                )
+                context_lines.extend(lookups.verzet_offer_context(turn.verzet_offer))
+            user_message = context.add_context(message, context_lines)
             # v2-6 (#173): eerdere beurten van dit gesprek komen uit de eigen
             # conversation-store (vraag + antwoord, oudste eerst) — vervolgvragen
             # behouden context zonder enige platformconversatie-id.

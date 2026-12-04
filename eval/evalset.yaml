@@ -337,6 +337,9 @@ evalset:
     vraag: "In welke KNWU-regio ligt WTC Woerden (Woerden, Utrecht)?"
     verwacht_antwoord: "Midden-Oost"
     bron: "knwu.nl/over-knwu/regios | kenniscentrum.knwu.nl"
+    # #175: bij flow=v2 is er geen websearch; de regio-indeling online is niet
+    # raadpleegbaar — de v2-agent leidt de regio af uit de MNC-corpusdocumenten
+    bron_v2: "MNC | Midden Nederland Competitie"
     versiedatum: "2026"
     # "Utrecht" viel uit verwacht_antwoord (staat al in de vraag)
   - id: regio-techniekwedstrijden-2026

@@ -292,11 +292,12 @@ def run_entry_v2(entry: dict, v2: V2Setup, *, today: date, rules: dict) -> dict:
             first_output_ms = round((time.monotonic() - beurt_t0) * 1000, 1)
         else:
             route, route_reden = "agent", "v2_turn_loop"
-            user_message = message
+            # #175: dezelfde bericht-contextregels als in v1 (en in de app bij
+            # FLOW=v2): categorie bij geboortejaar, geslacht, oude aanduidingen
+            context_lines = context.message_context_lines(message, today, rules)
             if offer:
-                user_message = context.add_context(
-                    message, lookups.verzet_offer_context(offer)
-                )
+                context_lines.extend(lookups.verzet_offer_context(offer))
+            user_message = context.add_context(message, context_lines)
             try:
                 result = turn_loop.run_turn(
                     chat_fn=v2.chat_fn,

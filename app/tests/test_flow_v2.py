@@ -104,7 +104,9 @@ def test_v2_aanvullingsvraag_zonder_intake_call(tmp_path, monkeypatch, open_clie
     assert resp.status_code == 200
     body = resp.json()
     assert body["route"] == "aanvulling"
-    assert "geboortejaar" in body["answer"]
+    # #175: de aanvulingsvraag gebruikt dezelfde kale geboortejaar-vraag als de
+    # sturende systeemprompt ("In welk jaar is hij/zij geboren?")
+    assert "geboren" in body["answer"]
     # de follow-up voltooit de lookup als 0-call bypass (zelfde gesprek)
     resp2 = client.post(
         "/chat",
@@ -260,6 +262,40 @@ def test_v2_verzetvraag_gaat_door_bereken_verzet_tool(tmp_path, monkeypatch, ope
     assert body["status"] == "done"
     assert "9.68" in body["answer"] and "6.7" in body["answer"]
     assert chat_phases.PHASE_VERZET in seen
+
+
+def test_v2_agent_beurt_krijgt_bericht_contextregels_zoals_v1(tmp_path, monkeypatch, open_clients):
+    """#175: net als in v1 gaan de bericht-contextregels (categorie bij een
+    geboortejaar, geslacht bij "zoon") onder het user-bericht mee de turn-loop in."""
+
+    seen_turns: list[Sequence[events.Turn]] = []
+
+    def spy(system: str, turns: Sequence[events.Turn], tools: Sequence[events.ToolSpec]) -> Iterator[events.Event]:
+        seen_turns.append(list(turns))
+        yield events.Done("antwoord")
+
+    client = make_client(tmp_path, monkeypatch, open_clients, chat_fn=spy)
+    resp = client.post(
+        "/chat",
+        json={
+            "message": (
+                "Mijn zoon is geboren in 2011. Zijn fiets heeft een kettingblad van 42, "
+                "een cassette 12-28 en banden 28-622. Mag hij hiermee een wegwedstrijd rijden?"
+            ),
+            "client_id": "c",
+        },
+    )
+    assert resp.status_code == 202
+    body, _ = _poll(client, resp.json()["job_id"])
+    assert body["status"] == "done"
+    assert body["route"] == "agent"
+    user_turn = seen_turns[0][-1]
+    assert isinstance(user_turn, events.UserTurn)
+    assert "Contextregels van de app" in user_turn.content
+    assert "Geboortejaar 2011" in user_turn.content
+    assert "Geslacht: jongens" in user_turn.content
+    # taalniveau en datum staan in de system prompt, niet in het user-bericht
+    assert "taalniveau" not in user_turn.content
 
 
 def test_v1_flow_blijft_ongestoord(tmp_path, monkeypatch, open_clients):
@@ -553,4 +589,4 @@ def test_v2_bypass_en_aanvullingsbeurten_staan_in_de_geschiedenis(tmp_path, monk
     # geschiedenis: aanvullingsvraag + het aanvullingsantwoord, dan de nieuwe beurt
     assert len(calls[0]) == 3
     assert isinstance(calls[0][0], events.UserTurn) and calls[0][0].content == "Welk verzet mag ik?"
-    assert isinstance(calls[0][1], events.AssistantTurn) and "geboortejaar" in calls[0][1].content
+    assert isinstance(calls[0][1], events.AssistantTurn) and "geboren" in calls[0][1].content

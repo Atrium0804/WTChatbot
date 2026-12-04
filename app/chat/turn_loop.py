@@ -3,9 +3,12 @@
 De loop roept de provider-neutrale `chat()`-functie aan, consumeert de eigen
 events (`TextDelta`/`ToolCall`/`Done`/`Error`), voert tool-aanroepen zelf uit en
 stuurt de resultaten terug het gesprek in — tot `Done` of `Error`, begrensd door
-het iteratieplafond. De laatste iteratie draait zonder tool-definities, zodat het
-model moet antwoorden in plaats van opnieuw tool-aanroepen te doen (#175).
-Fasen worden ontleend aan deze eigen events via `on_event`
+het iteratieplafond. Vanaf de laatste iteratie draait de call zonder
+tool-definities mét een expliciete force-answer-instructie, zodat het model moet
+antwoorden in plaats van opnieuw tool-aanroepen te doen (#175). Blijft het model
+töch tool-aanroepen doen in die geforceerde ronde, dan volgen de resultaten nog
+één extra geforceerde ronde; pas als ook die tool-aanroepen oplevert, is het
+plafond echt bereikt. Fasen worden ontleend aan deze eigen events via `on_event`
 (zie chat/phases.py), niet aan provider-SSE-events.
 """
 
@@ -26,6 +29,17 @@ from llm.events import (
     ToolSpec,
     Turn,
     Usage,
+    UserTurn,
+)
+
+# #175 force-answer: instructie die in de geforceerde ronde (zonder tools) als
+# laatste user-bericht mee gaat, zodat het model een definitief antwoord geeft
+# op basis van de opgehaalde toolresultaten.
+FORCE_ANSWER_MESSAGE = (
+    "Dit is je laatste ronde: er zijn geen tools meer beschikbaar. Geef nu je "
+    "definitieve antwoord op de vraag van de gebruiker, op basis van de informatie "
+    "die je tot nu toe hebt opgehaald. Neem alle relevante feiten uit de "
+    "toolresultaten daarin over en roep geen tools meer aan."
 )
 
 
@@ -72,6 +86,12 @@ def run_turn(
     `execute_tool(call)` geeft het tool-resultaat als tekst (een fout in de tool
     komt als `{"error": ...}` terug het gesprek in, zoals in v1). Bij elk event
     wordt `on_event(event)` aangeroepen (fase-mapping in de aanroeper).
+
+    Vanaf iteratie `max_iterations` draait de call geforceerd zonder tools, met
+    `FORCE_ANSWER_MESSAGE` als laatste user-bericht; tool-aanroepen die het model
+    dan tóch nog doet, worden uitgevoerd en leiden tot één extra geforceerde
+    ronde (totaal maximaal `max_iterations + 1` chat-calls). Pas als ook die ronde
+    tool-aanroepen oplevert, raise `IterationLimitExceeded` (#175).
     """
     history = list(turns)
     text_parts: list[str] = []
@@ -81,15 +101,22 @@ def run_turn(
     tool_ms = 0.0
     first_output_ms: float | None = None
     usage: Usage | None = None
-    for iteration in range(1, max_iterations + 1):
+    iteration = 0
+    while True:
+        iteration += 1
         calls: list[ToolCall] = []
-        # #175: de laatste iteratie gaat zonder tool-definities, zodat het model
-        # geen tool-aanroep meer kán doen en moet antwoorden (force-answer) —
-        # in plaats van tot het iteratieplafond tool-rondes te blijven draaien
-        call_tools = tools if iteration < max_iterations else []
+        # #175 force-answer: vanaf de laatste iteratie (en in een eventuele extra
+        # ronde na het plafond) gaat de call zonder tool-definities, mét de
+        # force-answer-instructie als laatste user-bericht — zodat het model moet
+        # antwoorden in plaats van opnieuw tool-aanroepen te doen
+        forced = iteration >= max_iterations
+        call_tools = [] if forced else tools
+        call_turns: Sequence[Turn] = (
+            [*history, UserTurn(FORCE_ANSWER_MESSAGE)] if forced else history
+        )
         call_started = time.monotonic()
         try:
-            for event in chat_fn(system, history, call_tools):
+            for event in chat_fn(system, call_turns, call_tools):
                 if isinstance(event, Usage):
                     if usage is None:
                         usage = event
@@ -133,6 +160,13 @@ def run_turn(
         llm_ms += (time.monotonic() - call_started) * 1000
         if not calls:
             raise TurnError("de stream eindigde zonder Done-event")
+        if forced and iteration > max_iterations:
+            # het model bleef tool-aanroepen doen, ook in de extra geforceerde
+            # ronde na het plafond — nu is het plafond echt bereikt
+            raise IterationLimitExceeded(
+                f"iteratieplafond van {max_iterations} chat()-calls bereikt; "
+                "het model bleef tool-aanroepen doen, ook in de geforceerde ronde"
+            )
         history.append(AssistantTurn("".join(text_parts), tuple(calls)))
         text_parts = []
         for call in calls:
@@ -146,7 +180,3 @@ def run_turn(
             tool_ms += (time.monotonic() - tool_started) * 1000
             executed.append(ExecutedTool(call, result))
             history.append(ToolResultTurn(call.call_id, call.name, result))
-    raise IterationLimitExceeded(
-        f"iteratieplafond van {max_iterations} chat()-calls bereikt; "
-        "het model bleef tool-aanroepen doen"
-    )

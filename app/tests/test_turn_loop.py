@@ -155,7 +155,9 @@ def test_iteratieplafond_telt_elke_chat_call():
             execute_tool=lambda call: "{}",
             max_iterations=2,
         )
-    assert len(calls) == 2
+    # #175: het plafond telt elke chat()-call, inclusief de extra geforceerde
+    # ronde ná het plafond (max_iterations + 1) waarin het model tóch calls deed
+    assert len(calls) == 3
 
 
 def test_laatste_iteratie_krijgt_geen_tools_en_moet_antwoorden():
@@ -183,6 +185,70 @@ def test_laatste_iteratie_krijgt_geen_tools_en_moet_antwoorden():
     assert result.answer == "definitief antwoord"
     assert result.iterations == 3
     assert [len(t) for t in seen_tools] == [1, 1, 0]
+
+
+def test_geforceerde_ronde_krijgt_instructie_als_laatste_user_turn():
+    """#175: de geforceerde ronde (zonder tools) stuurt FORCE_ANSWER_MESSAGE mee
+    als laatste user-bericht, zodat het model een definitief antwoord geeft."""
+    seen: list[tuple[list, list]] = []
+
+    def chat(system, turns, tools):
+        seen.append((list(tools), list(turns)))
+        if len(seen) == 1:
+            yield _call("call-1")
+        else:
+            yield events.Done("antwoord na force-answer")
+
+    result = turn_loop.run_turn(
+        chat,
+        system="s",
+        turns=[events.UserTurn("vraag")],
+        tools=[TOOL],
+        execute_tool=lambda call: "{}",
+        max_iterations=2,
+    )
+    assert result.answer == "antwoord na force-answer"
+    assert result.iterations == 2
+    tools_last, turns_last = seen[-1]
+    assert tools_last == []
+    assert isinstance(turns_last[-1], events.UserTurn)
+    assert turns_last[-1].content == turn_loop.FORCE_ANSWER_MESSAGE
+    # de originele vraag staat er nog vóór
+    assert turns_last[0] == events.UserTurn("vraag")
+
+
+def test_toolcalls_in_geforceerde_ronde_krijgen_nog_een_extra_ronde():
+    """#175: doet het model tóch tool-aanroepen in de geforceerde ronde (zonder
+    tool-definities), dan worden die uitgevoerd en volgt één extra geforceerde
+    ronde — in plaats van direct IterationLimitExceeded met een lege beurt."""
+    seen_tools: list[list] = []
+
+    def chat(system, turns, tools):
+        seen_tools.append(list(tools))
+        if len(seen_tools) < 3:
+            yield _call(f"call-{len(seen_tools)}")
+        else:
+            yield events.TextDelta("definitief antwoord na extra ronde")
+            yield events.Done()
+
+    result = turn_loop.run_turn(
+        chat,
+        system="s",
+        turns=[events.UserTurn("vraag")],
+        tools=[TOOL],
+        execute_tool=lambda call: f'{{"id": "{call.call_id}"}}',
+        max_iterations=2,
+    )
+    assert result.answer == "definitief antwoord na extra ronde"
+    assert result.iterations == 3  # plafond (2) + één extra geforceerde ronde
+    assert [len(t) for t in seen_tools] == [1, 0, 0]
+    assert [t.call.call_id for t in result.tool_calls] == ["call-1", "call-2"]
+
+
+def test_iteratieplafond_gooit_als_ook_de_extra_ronde_toolcalls_doet():
+    script = [[_call(f"call-{i}")] for i in range(10)]
+    with pytest.raises(turn_loop.IterationLimitExceeded, match="iteratieplafond"):
+        _run(script, max_iterations=2)
 
 
 def test_error_event_wordt_turn_error():

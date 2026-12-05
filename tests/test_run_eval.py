@@ -1365,7 +1365,7 @@ class V2FlowTests(unittest.TestCase):
         self.assertIn("9 november 2026", seen["system"])
         self.assertEqual(
             seen["tools"],
-            ["zoek_knwu", "zoek_regio", "zoek_club", "zoek_archief", "bereken_verzet"],
+            ["zoek_knwu", "zoek_regio", "zoek_club", "zoek_archief", "lees_document", "bereken_verzet"],
         )
         self.assertEqual(len(seen["turns"]), 1)  # alleen de vraag, geen history
         self.assertEqual(run["trace"][-1]["function_calls"], [])

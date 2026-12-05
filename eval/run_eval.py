@@ -29,32 +29,54 @@ als productie, offline — niet tegen de draaiende bot) en checkt:
 
 Elk bericht krijgt dezelfde contextregels als in productie (taalniveau per
 bericht, datum bij de eerste beurt, categorie bij een geboortejaar;
-app/context.py). Als datum geldt de `peildatum` uit evalset.yaml, niet de
+app/web/context.py). Als datum geldt de `peildatum` uit evalset.yaml, niet de
 rundatum. Het taalniveau komt uit het optionele veld `taalniveau`
 per evalset-entry (default B1, de productiestandaard sinds #52). Per beurt
 legt last_run.json vast welke agent antwoordde (`trace`).
 
 Gate: globaal >= 90% en per categorie >= 90% correct met correcte bron;
-type `websearch` is een harde 100%-gate. Resultaat
-naar eval/last_run.json; exit-code 0 bij halen van de gate, anders 1.
+type `websearch` is een harde 100%-gate (bij `--flow v2` uitgesloten, zie boven).
+Resultaat naar eval/last_run.json (de laatste run) én eval/last_run_<flow>.json
+(per-flow archief, #175 — zo blijven v1- en v2-runs naast elkaar staan);
+exit-code 0 bij halen van de gate, anders 1.
 
 Draai handmatig door de beheerder na elke library-update — NOOIT in CI
 (geen live API-calls in CI). Zie docs/reference/eval-set.md.
+
+Met `--selectie <naam>` draait de runner alleen de vragen van die benoemde
+selectie uit evalset.yaml (bv. `--selectie snel`: 5 vragen met een stabiele
+doorlooptijd van circa 1-2 min, voor een snelle v1/v2-vergelijking, #175) in
+plaats van de hele set; in last_run.json staat dan `"selectie": "<naam>"` in de
+summary. De gate (>= 90%) is alleen betekenisvol op de volledige set.
+
+Met `--flow v1|v2` (#175) kies je welke flow gescoord wordt: `v1` (default) is
+de huidige Mistral Conversations-API met agents; `v2` spiegelt de app-zijde
+v2-flow (dezelfde deterministische pre-check, anders de turn-loop met de
+Mistral Chat Completions-adapter en de corpus-tools, ADR-0011). Bij `v2`
+worden `websearch`-cases uitgesloten mét toelichting (fase 1 van v2 heeft geen
+websearch-tool), zodat de vergelijking met v1 eerlijk blijft. In last_run.json
+staat de run onder `"flow": "<v1|v2>"`, naast `"selectie"` en
+`"uitgesloten_voor_v2"` — v1- en v2-runs zijn zo naast elkaar te vergelijken.
 
 Environment (uit .env in de repo-root; de file wint van shellvariabelen):
 - MISTRAL_API_KEY               (verplicht)
 - MISTRAL_AGENT_ID_KNWU / MISTRAL_AGENT_ID_REGIO / MISTRAL_AGENT_ID_CLUB
   (agent per categorie; fallback: MISTRAL_AGENT_ID)
 - MISTRAL_AGENT_ID_VERZET       (verzet-agent voor route direct-verzet, #152)
+- MISTRAL_CHAT_COMPLETIONS_URL (optioneel; default EU-endpoint
+  https://api.eu.mistral.ai/v1/chat/completions — AVG). MISTRAL_CONVERSATIONS_URL
+  (v1-agents) default US-endpoint: de EU-endpoint heeft geen /v1/conversations
 
 Afhankelijkheden: pip install requests pyyaml python-dotenv
 """
 
+import argparse
 import json
 import os
 import re
 import sys
 import time
+from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
@@ -66,17 +88,26 @@ EVAL_DIR = Path(__file__).parent
 ENV_PATH = EVAL_DIR.parent / ".env"
 sys.path.insert(0, str(EVAL_DIR.parent / "app"))
 
-import context  # noqa: E402  (app-module: dezelfde contextregels als de proxy)
-import function_calls  # noqa: E402  (#152: function-call-lus van de verzet-agent, zoals de app)
-import intake  # noqa: E402  (#91: light intake, zelfde route-beslissing als de app)
-import knwu_categories  # noqa: E402
-import lookups  # noqa: E402  (#91: deterministische bypass, zelfde templates als de app)
-import mistral_client  # noqa: E402
-import verzet_advies  # noqa: E402  (#152: rekenmodule; tests controleren de verwachte getallen)
+from web import context  # noqa: E402  (app-module: dezelfde contextregels als de proxy)
+from web import function_calls  # noqa: E402  (#152: function-call-lus van de verzet-agent, zoals de app)
+from web import intake  # noqa: E402  (#91: light intake, zelfde route-beslissing als de app)
+from domain import knwu_categories  # noqa: E402
+from domain import lookups  # noqa: E402  (#91: deterministische bypass, zelfde templates als de app)
+from web import mistral_client  # noqa: E402
+from domain import verzet_advies  # noqa: E402  (#152: rekenmodule; tests controleren de verwachte getallen)
+from chat import agent as chat_agent  # noqa: E402  (#175 v2: sturende systeemprompt)
+from chat import tools as chat_tools  # noqa: E402  (#175 v2: corpus-tools + bereken_verzet)
+from chat import turn_loop  # noqa: E402  (#175 v2: app-zijde turn-loop)
+from knowledge import index as knowledge_index  # noqa: E402  (#175 v2: FTS5-index)
+from llm import events as llm_events  # noqa: E402  (#175 v2: provider-neutrale events)
 
-API_URL = "https://api.mistral.ai/v1/conversations"
+# Mistral API-endpoints, zoals in app/web/config.py: chat completions (intake +
+# v2-adapter) gepind op de EU-endpoint (AVG); de v1 Conversations/agents-API
+# bestaat alleen op de US-endpoint (op api.eu.mistral.ai is /v1/conversations
+# een 404 — geverifieerd 2026-12-04).
+API_URL = os.environ.get("MISTRAL_CONVERSATIONS_URL", "https://api.mistral.ai/v1/conversations")
 CHAT_COMPLETIONS_URL = os.environ.get(
-    "MISTRAL_CHAT_COMPLETIONS_URL", "https://api.mistral.ai/v1/chat/completions"
+    "MISTRAL_CHAT_COMPLETIONS_URL", "https://api.eu.mistral.ai/v1/chat/completions"
 )
 INTAKE_MODEL = os.environ.get("MISTRAL_INTAKE_MODEL", "mistral-small-latest")
 INTAKE_CONFIDENCE_THRESHOLD = float(os.environ.get("INTAKE_CONFIDENCE_THRESHOLD", "0.8"))
@@ -95,17 +126,214 @@ def normalize(text: str) -> str:
     return re.sub(r"[^a-z0-9,]", "", lowered)
 
 
-def load_evalset(path: Path) -> list[dict]:
+def _load_yaml(path: Path) -> dict:
     with path.open(encoding="utf-8") as f:
-        data = yaml.safe_load(f)
-    return data["evalset"]
+        return yaml.safe_load(f)
+
+
+def load_evalset(path: Path) -> list[dict]:
+    return _load_yaml(path)["evalset"]
+
+
+def load_selecties(path: Path) -> dict[str, list[str]]:
+    """Benoemde selecties uit evalset.yaml: naam -> lijst entry-ids (#175)."""
+    selecties = _load_yaml(path).get("selecties") or {}
+    return {naam: list(ids) for naam, ids in selecties.items()}
+
+
+def select_entries(entries: list[dict], selecties: dict[str, list[str]], naam: str) -> list[dict]:
+    """Filter de evalset op een benoemde selectie, in evalset-volgorde.
+
+    Een onbekende naam of een id dat niet in de evalset staat is een
+    configuratiefout (RuntimeError) — geen stille lege run.
+    """
+    if naam not in selecties:
+        raise RuntimeError(
+            f"Onbekende selectie '{naam}': kies één van "
+            f"{sorted(selecties) if selecties else 'geen selecties gedefinieerd in evalset.yaml'}"
+        )
+    ids = selecties[naam]
+    bekend = {e["id"] for e in entries}
+    onbekend = [i for i in ids if i not in bekend]
+    if onbekend:
+        raise RuntimeError(
+            f"Selectie '{naam}' bevat id(s) die niet in de evalset staan: {onbekend}"
+        )
+    gekozen = set(ids)
+    return [e for e in entries if e["id"] in gekozen]
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """CLI van de runner. Strikt parsen: een tikfout in een flag (bv.
+    --selectiee) moet hard falen, niet stilletjes de hele set draaien.
+    Tests die main() aanroepen patchen sys.argv."""
+    parser = argparse.ArgumentParser(
+        description="Eval-runner (handmatig, nooit in CI). Zie docs/reference/eval-set.md."
+    )
+    parser.add_argument(
+        "--selectie",
+        metavar="NAAM",
+        help="draai alleen de vragen van de benoemde selectie in evalset.yaml "
+        "(bv. 'snel': 5 vragen met circa 1-2 min doorlooptijd voor een snelle "
+        "vergelijking, #175) in plaats van de hele set",
+    )
+    parser.add_argument(
+        "--flow",
+        choices=["v1", "v2"],
+        default="v1",
+        help="welke flow scoren (#175): v1 = Mistral Conversations-agents (default), "
+        "v2 = app-zijde turn-loop (ADR-0011); bij v2 worden websearch-cases "
+        "uitgesloten met toelichting",
+    )
+    return parser.parse_args(argv)
+
+
+WEBSEARCH_V2_REDEN = (
+    "websearch is in fase 1 van v2 niet beschikbaar (geen websearch-tool; de agent "
+    "legt uit en verwijst, ADR-0011/#167) — uitgesloten zodat de v1/v2-vergelijking "
+    "eerlijk blijft"
+)
+
+
+def split_websearch_v2(entries: list[dict]) -> tuple[list[dict], list[dict]]:
+    """#175: splits websearch-cases af voor een v2-run, mét toelichting per case.
+
+    Geeft (overgebleven entries, uitgesloten [{id, type, reden}]).
+    """
+    over: list[dict] = []
+    skipped: list[dict] = []
+    for e in entries:
+        if e["type"] in HARD_GATE_TYPES:
+            skipped.append({"id": e["id"], "type": e["type"], "reden": WEBSEARCH_V2_REDEN})
+        else:
+            over.append(e)
+    return over, skipped
+
+
+def build_v2_chat_fn() -> llm_events.ChatFn:
+    """De provider-adapter voor een v2-eval-run, zoals de app ze bouwt
+    (web/main.py): Mistral Chat Completions met model/reasoning/timeout uit de
+    omgevingsconfiguratie. Lazy import: main() laadt .env eerst (override=True),
+    pas daarna mag web.config de env lezen."""
+    from llm.mistral import adapter as llm_mistral  # noqa: E402
+    from web import config  # noqa: E402
+
+    return llm_mistral.chat_completions_adapter(
+        api_key=config.MISTRAL_API_KEY,
+        base_url=config.MISTRAL_CHAT_COMPLETIONS_URL,
+        model=config.LLM_MODEL,
+        reasoning=config.LLM_REASONING,
+        timeout=config.LLM_TIMEOUT,
+    )
+
+
+@dataclass(frozen=True)
+class V2Setup:
+    """Alles wat een v2-eval-run nodig heeft, gespiegeld aan de app-startup
+    bij FLOW=v2 (web/main.py): provider-adapter, FTS5-index en iteratieplafond."""
+
+    chat_fn: llm_events.ChatFn
+    knowledge_db: str
+    max_iterations: int
+
+
+def _precheck_antwoord(
+    decision: lookups.ReadyForBypass | lookups.NeedsInputForBypass, taalniveau: str
+) -> tuple[str, str, str]:
+    """De 0-call pre-check van de v2-flow (web/main.py): (route, route_reden, antwoord)."""
+    if isinstance(decision, lookups.ReadyForBypass):
+        return "bypass", "regex_lookup", lookups.render_answer(decision, taalniveau)
+    return "aanvulling", "lookup_needs_input", lookups.render_clarification(decision)
+
+
+def run_entry_v2(entry: dict, v2: V2Setup, *, today: date, rules: dict) -> dict:
+    """Speel één eval-entry af via de v2-flow, gespiegeld aan app/web/main.py:
+    per bericht de deterministische pre-check (`bypass`/`aanvulling`, 0 LLM-calls),
+    anders de turn-loop (`chat/turn_loop.run_turn`) met de provider-adapter en de
+    corpus-tools over de FTS5-index. Net als de app telt élke beurt mee in de
+    history; alleen het antwoord op `vraag` wordt gecheckt.
+
+    Geeft {"antwoord", "trace" (per beurt), "error", "route", "route_reden",
+    "llm_calls", "first_output_ms"} — route/llm_calls/first_output_ms gaan over
+    de laatste (gecheckte) beurt."""
+    taalniveau = entry.get("taalniveau", "B1")
+    # net als in de app (#175): taalniveau én datum (hier de peildatum) in de
+    # system prompt — de datumregel is nodig voor date-afhankelijke antwoorden
+    system = (
+        f"{chat_agent.system_prompt()}\n\n{context.language_line(taalniveau)}"
+        f"\n\n{context.date_line(today)}"
+    )
+    tools = chat_tools.tool_specs()
+
+    def execute_tool(call: llm_events.ToolCall) -> str:
+        return chat_tools.execute_tool(
+            call, db_path=v2.knowledge_db, year=today.year, rules=rules
+        )
+
+    state: lookups.LookupState = lookups.NoLookupState()
+    history: list[llm_events.Turn] = []
+    trace: list[dict] = []
+    route, route_reden = "", ""
+    llm_calls = 0
+    first_output_ms: float | None = None
+    antwoord = ""
+    messages = [*entry.get("beurten", []), entry["vraag"]]
+    for number, message in enumerate(messages):
+        offer = lookups.accepted_verzet_offer(message, state)
+        decision = lookups.recognize_turn(
+            message, state, today, rules, is_first_turn=number == 0
+        )
+        state = decision.next_state
+        beurt_t0 = time.monotonic()
+        calls: list[str] = []
+        if isinstance(decision, (lookups.ReadyForBypass, lookups.NeedsInputForBypass)):
+            route, route_reden, antwoord = _precheck_antwoord(decision, taalniveau)
+            llm_calls = 0
+            first_output_ms = round((time.monotonic() - beurt_t0) * 1000, 1)
+        else:
+            route, route_reden = "agent", "v2_turn_loop"
+            # #175: dezelfde bericht-contextregels als in v1 (en in de app bij
+            # FLOW=v2): categorie bij geboortejaar, geslacht, oude aanduidingen
+            context_lines = context.message_context_lines(message, today, rules)
+            if offer:
+                context_lines.extend(lookups.verzet_offer_context(offer))
+            user_message = context.add_context(message, context_lines)
+            try:
+                result = turn_loop.run_turn(
+                    chat_fn=v2.chat_fn,
+                    system=system,
+                    turns=[*history, llm_events.UserTurn(user_message)],
+                    tools=tools,
+                    execute_tool=execute_tool,
+                    max_iterations=v2.max_iterations,
+                )
+            except turn_loop.TurnError as exc:
+                return {
+                    "antwoord": "", "trace": trace, "error": str(exc), "route": route,
+                    "route_reden": route_reden, "llm_calls": 0, "first_output_ms": None,
+                }
+            antwoord = result.answer
+            calls = [t.call.name for t in result.tool_calls]
+            llm_calls = result.iterations
+            first_output_ms = result.first_output_ms
+        trace.append({
+            "vraag": message,
+            "route": route,
+            "function_calls": calls,
+            "duur_ms": round((time.monotonic() - beurt_t0) * 1000, 1),
+        })
+        history.append(llm_events.UserTurn(message))
+        history.append(llm_events.AssistantTurn(antwoord))
+    return {
+        "antwoord": antwoord, "trace": trace, "error": "", "route": route,
+        "route_reden": route_reden, "llm_calls": llm_calls, "first_output_ms": first_output_ms,
+    }
 
 
 def load_peildatum(path: Path) -> date:
     """De `peildatum` van de evalset: de datum waarop de verwachte antwoorden
     kloppen. Live runner en offline tests rekenen er allebei mee."""
-    with path.open(encoding="utf-8") as f:
-        value = yaml.safe_load(f).get("peildatum")
+    value = _load_yaml(path).get("peildatum")
     if not isinstance(value, date):
         raise ValueError(f"{path.name}: 'peildatum' ontbreekt of is geen datum (JJJJ-MM-DD): {value!r}")
     return value
@@ -180,7 +408,7 @@ def replay_beurt(
 def plan_entry(entry: dict, api_key: str, today: date, rules: dict) -> dict:
     """Spiegel de productie-route van de app per evalvraag (#91/#92/#136).
 
-    Zelfde volgorde als app/main.py: `beurten` en `vraag` gaan in volgorde
+    Zelfde volgorde als app/web/main.py: `beurten` en `vraag` gaan in volgorde
     door lookups.recognize_turn (de lookup-toestand loopt mee, geen tekst
     plakken). Een ReadyForBypass-beslissing is een deterministische bypass (0
     LLM-calls, geen conversation); anders `via: router` (vaste router-route om
@@ -603,11 +831,21 @@ def match_kernfeit_item(item: str, antwoord: str) -> bool:
 
 
 def check_entry(
-    entry: dict, antwoord: str, trace: list[dict] | None = None, route: str = ""
+    entry: dict,
+    antwoord: str,
+    trace: list[dict] | None = None,
+    route: str = "",
+    flow: str = "v1",
 ) -> dict:
     """Beoordeel het antwoord op `vraag`; `trace` (per beurt de agents) is
     nodig voor de `verwachte_agent`-check; `route` (#92) voor de
-    `verwacht_route`-check (bypass | direct-<domein> | router)."""
+    `verwacht_route`-check (bypass | direct-<domein> | router).
+
+    Bij `flow="v2"` (#175) is het routevocabulaire bypass/aanvulling/agent:
+    alleen `verwacht_route: bypass` wordt geassert (de deterministische
+    pre-check is in beide flows gelijk), de v1-routes direct-*/router gaan in
+    v2 naar de enkele agent; de `verwachte_agent`-check vervalt (v2 heeft één
+    agent, geen handoffs)."""
     trace = trace or []
     bron_line = extract_bron(antwoord)
     norm_antwoord = normalize(antwoord)
@@ -624,17 +862,27 @@ def check_entry(
     # issue #52) moet de bron in een "Bron:"-regel staan; bij B1 mag het
     # antwoord géén Bron-regel bevatten; alleen B2-antwoorden tonen een bron.
     level = entry.get("taalniveau", "B1")
+    # #175: bij flow=v2 kan een aparte bron verwacht zijn (bron_v2), bv. omdat
+    # v2 geen websearch heeft en een online bron niet als geraadpleegd citeert
+    bron_verwacht = entry.get("bron", "")
+    if flow == "v2" and entry.get("bron_v2"):
+        bron_verwacht = entry["bron_v2"]
     if entry.get("type") == "verheldering":
         bron_ok = True
     elif level == "B2":
-        bron_ok = bron_match(entry.get("bron", ""), bron_line)
+        bron_ok = bron_match(bron_verwacht, bron_line)
     else:
         bron_ok = bron_line == ""
-    agents_laatste_beurt = trace[-1]["agents"] if trace else []
+    agents_laatste_beurt = trace[-1].get("agents", []) if trace else []
     verwachte_agent = entry.get("verwachte_agent", "")
-    agent_ok = not verwachte_agent or verwachte_agent in agents_laatste_beurt
-    # #92: `verwacht_route` assert de productie-route van de app (bypass | direct-<domein> | router)
+    # v2 (#175) heeft één agent zonder handoffs: de agent-check is v1-only
+    agent_ok = flow == "v2" or (not verwachte_agent or (verwachte_agent in agents_laatste_beurt))
+    # #92: `verwacht_route` assert de productie-route van de app (bypass | direct-<domein> | router).
+    # Bij flow=v2 (#175) alleen de bypass-pre-check asserten; direct-*/router zijn
+    # v1-routes en gaan in v2 naar de enkele agent (route "agent"/"aanvulling").
     verwachte_route = entry.get("verwacht_route", "")
+    if flow == "v2" and verwachte_route != "bypass":
+        verwachte_route = ""
     route_ok = not verwachte_route or (route == verwachte_route)
     # #152: `verwacht_tool_aanroep` assert dat de agent in de laatste beurt wel/niet rekende
     verwacht_tool = entry.get("verwacht_tool_aanroep")
@@ -672,7 +920,7 @@ def check_entry(
         "beurten": entry.get("beurten", []),
         "vraag": entry["vraag"],
         "verwacht_antwoord": entry["verwacht_antwoord"],
-        "verwachte_bron": entry.get("bron", ""),
+        "verwachte_bron": bron_verwacht,
         "versiedatum": entry.get("versiedatum", ""),
         "niet_in_antwoord": entry.get("niet_in_antwoord", ""),
         "verwacht_marker": marker,
@@ -686,42 +934,76 @@ def pct(n_ok: int, n_total: int) -> float:
     return round(100.0 * n_ok / n_total, 1) if n_total else 0.0
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     # override=True: na create_agents.py --apply staan nieuwe agent-ids in .env,
     # terwijl de shell vaak nog de oude (verwijderde) ids heeft → anders 404.
     load_dotenv(ENV_PATH, override=True)
     api_key = os.environ.get("MISTRAL_API_KEY")
     if not api_key:
         raise RuntimeError("MISTRAL_API_KEY ontbreekt")
-    entries = load_evalset(EVAL_DIR / "evalset.yaml")
+    args = parse_args(argv)
+    flow = args.flow
+    alle_entries = load_evalset(EVAL_DIR / "evalset.yaml")
+    entries = alle_entries
+    if args.selectie:
+        entries = select_entries(
+            alle_entries, load_selecties(EVAL_DIR / "evalset.yaml"), args.selectie
+        )
+        print(f"selectie '{args.selectie}': {len(entries)} van {len(alle_entries)} vragen")
+    # #175: bij flow=v2 vallen de websearch-cases eruit, mét toelichting
+    uitgesloten: list[dict] = []
+    if flow == "v2":
+        entries, uitgesloten = split_websearch_v2(entries)
+        for s in uitgesloten:
+            print(f"[SKIP] {s['id']} (type {s['type']} uitgesloten voor v2: {s['reden']})")
+        print(f"flow v2: {len(entries)} van {len(alle_entries)} vragen (websearch uitgesloten)")
     today = load_peildatum(EVAL_DIR / "evalset.yaml")
     rules = knwu_categories.load_rules()
     agent_names = agent_names_from_env()
+    # v2 (#175): provider-adapter + FTS5-index één keer opbouwen, zoals de app
+    # bij FLOW=v2 bij het opstarten doet (web/main.py)
+    v2_setup: V2Setup | None = None
+    if flow == "v2":
+        from web import config as app_config  # noqa: E402  (lazy: na load_dotenv)
+
+        knowledge_index.ensure_index(app_config.KNOWLEDGE_DB_PATH, app_config.KNOWLEDGE_CORPUS_ROOT)
+        v2_setup = V2Setup(
+            chat_fn=build_v2_chat_fn(),
+            knowledge_db=app_config.KNOWLEDGE_DB_PATH,
+            max_iterations=app_config.TURN_MAX_ITERATIONS,
+        )
     results = []
     for entry in entries:
         # #92: spiegel de productie-route (bypass / direct-<domein> / router)
         t0 = time.monotonic()
-        plan = plan_entry(entry, api_key, today, rules)
-        if plan["route"] == "bypass":
-            # bypass: geen conversation, antwoord uit dezelfde app-functie als
-            # productie (0 LLM-calls voor de vraag; bij intake_lookup 1 intake-call)
-            run = {
-                "antwoord": lookups.render_answer(plan["lookup"], entry.get("taalniveau", "B1")),
-                "trace": [],
-                "error": "",
-                "llm_calls": 0,
-            }
+        if flow == "v2":
+            # #175: v2-flow gespiegeld aan de app: pre-check + turn-loop
+            assert v2_setup is not None
+            run = run_entry_v2(entry, v2_setup, today=today, rules=rules)
+            plan = {"route": run["route"], "route_reden": run["route_reden"], "intake_ms": 0.0}
         else:
-            run = run_conversation(
-                entry, plan["agent_id"], api_key, today, rules, agent_names, plan["offer"]
-            )
-            run["llm_calls"] = len(run["trace"][-1]["agents"]) if run["trace"] else 0
-        result = check_entry(entry, run["antwoord"], run["trace"], route=plan["route"])
+            plan = plan_entry(entry, api_key, today, rules)
+            if plan["route"] == "bypass":
+                # bypass: geen conversation, antwoord uit dezelfde app-functie als
+                # productie (0 LLM-calls voor de vraag; bij intake_lookup 1 intake-call)
+                run = {
+                    "antwoord": lookups.render_answer(plan["lookup"], entry.get("taalniveau", "B1")),
+                    "trace": [],
+                    "error": "",
+                    "llm_calls": 0,
+                }
+            else:
+                run = run_conversation(
+                    entry, plan["agent_id"], api_key, today, rules, agent_names, plan["offer"]
+                )
+                run["llm_calls"] = len(run["trace"][-1]["agents"]) if run["trace"] else 0
+        result = check_entry(entry, run["antwoord"], run["trace"], route=plan["route"], flow=flow)
         result["route"] = plan["route"]
         result["route_reden"] = plan["route_reden"]
         result["duur_ms"] = round((time.monotonic() - t0) * 1000, 1)
         result["llm_calls"] = run.get("llm_calls", 0)
         result["intake_ms"] = plan["intake_ms"]
+        result["first_output_ms"] = run.get("first_output_ms")
         if run["error"]:
             result["ok"] = False
             result["error"] = run["error"]
@@ -754,6 +1036,9 @@ def main() -> int:
             "llm_calls_totaal": sum(r.get("llm_calls", 0) for r in subset),
         }
     summary = {
+        "flow": flow,
+        "selectie": args.selectie or None,
+        "uitgesloten_voor_v2": uitgesloten,
         "totaal": total,
         "ok": ok,
         "pct": pct(ok, total),
@@ -766,11 +1051,11 @@ def main() -> int:
             and hard_ok == len(hard)
         ),
     }
-    out = EVAL_DIR / "last_run.json"
-    out.write_text(
-        json.dumps({"summary": summary, "resultaten": results}, indent=2, ensure_ascii=False),
-        encoding="utf-8",
-    )
+    payload = json.dumps({"summary": summary, "resultaten": results}, indent=2, ensure_ascii=False)
+    # #175: last_run.json = de laatste run (ongewijzigd); last_run_<flow>.json is
+    # het per-flow archief, zodat een v1- en een v2-run naast elkaar blijven staan
+    (EVAL_DIR / "last_run.json").write_text(payload, encoding="utf-8")
+    (EVAL_DIR / f"last_run_{flow}.json").write_text(payload, encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False))
     return 0 if summary["gate_gehaald"] else 1
 

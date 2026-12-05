@@ -17,11 +17,11 @@ os.environ["MISTRAL_API_KEY"] = ""
 os.environ["MISTRAL_AGENT_ID"] = ""
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import config  # noqa: E402
-import intake  # noqa: E402
-import mistral_client  # noqa: E402
-import tracing  # noqa: E402
-from main import create_app  # noqa: E402
+from web import config  # noqa: E402
+from web import intake  # noqa: E402
+from web import mistral_client  # noqa: E402
+from feedback import tracing  # noqa: E402
+from web.main import create_app  # noqa: E402
 
 
 @pytest.fixture
@@ -279,7 +279,7 @@ def test_continuing_conversation_does_not_claim_requested_expert_is_active(clien
     assert output["agent"] == "knwu-agent"
 
 
-@pytest.mark.parametrize("path", ["/debug", "/debug/traces"])
+@pytest.mark.parametrize("path", ["/debug", "/debug/traces", "/debug/performance"])
 def test_debug_is_disabled_by_default(tmp_path, monkeypatch, path):
     monkeypatch.setattr(config, "LOCAL_DEBUG_TRACES", False)
     with TestClient(
@@ -308,7 +308,7 @@ def test_debug_requires_direct_loopback_access(tmp_path, monkeypatch, peer, base
         create_app(db_path=str(tmp_path / "access.db")),
         base_url=base_url, client=(peer, 1234),
     ) as local:
-        for path in ("/debug", "/debug/traces"):
+        for path in ("/debug", "/debug/traces", "/debug/performance"):
             response = local.get(path, headers=headers)
             assert response.status_code == expected
             assert response.headers["Cache-Control"] == "no-store"

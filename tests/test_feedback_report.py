@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
 import feedback_report
-import store
+from feedback import store
 
 
 def make_db(tmp_path: Path) -> str:

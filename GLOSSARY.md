@@ -40,7 +40,7 @@ _Avoid_: "wtcwoerden.nl" als bron in antwoorden, "de site"
 De nationale regelgevingsdocumenten (Titel 20, Nationale Besluiten, Handboek Veldrijden), alleen de hoofdstukken met algemene bepalingen, wegwielrennen en veldrijden. Enige toegestane bron, naast het Kenniscentrum, voor vragen over KNWU, landelijke of club/regio-overkoepelende wedstrijdregels en de organisatie van nationale wedstrijden en nationaal kampioenschappen (NK).
 
 **Bronvolgorde**:
-Vaste drie-wegs routering per vraagtype: KNWU-vragen alleen KNWU-bibliotheek en/of Kenniscentrum; regio-vragen (MNC Veldrijden, MNC wegwielrennen) eerst Regio-library (fallback KNWU); clubvragen alleen Club-library.
+Vaste routering per vraagtype: KNWU-vragen alleen KNWU-bibliotheek en/of Kenniscentrum; regio-vragen (MNC Veldrijden, MNC wegwielrennen) eerst Regio-library (fallback KNWU); clubvragen alleen Club-library; wijzigingsvragen alleen het archief. In v1 afgedwongen door router/handoffs per library; in v2 (#172) door prompt steering naar de juiste corpus-tool van de enkele agent.
 _Avoid_: "zoek overal", ongescopeerde retrieval
 
 
@@ -76,7 +76,7 @@ Het local → remote synchroniseren van `knowledge-documents/` met de bijbehoren
 Kern van ADR-0009: een kleine router-agent (`mistral-small-latest`) als voordeur, domeinexperts (knwu/regio/club/archief) op `mistral-large-latest`, direct expert→expert handoffs (geen return-handoff), geen aparte zoek-agents, en de app-side intake + deterministische bypass. Switchbaar via de active-pointer (`scripts/architectures/active`, #95).
 
 **Route**:
-De weg die een bericht door de app nimmt (#91): `bypass` (deterministische lookup, direct app-antwoord), `direct-<domein>` (direct-to-expert na intake met hoge confidence) of `router` (via de router-agent). Gelogd in `/chat/status` (`route`) en in de eval (`verwacht_route`, `per_route` in `last_run.json`).
+De weg die een bericht door de app nimmt (#91): `bypass` (deterministische lookup, direct app-antwoord), `direct-<domein>` (direct-to-expert na intake met hoge confidence) of `router` (via de router-agent). Gelogd in `/chat/status` (`route`) en in de eval (`verwacht_route`, `per_route` in `last_run.json`). In de v2-flow (#169) is de inhoudelijke route `agent` (de enkele agent via de turn-loop) en kan de 0-call pre-check bovendien `aanvulling` opleveren (aanvullingsvraag bij een onvolledige lookup).
 
 **Inhoudelijke route**:
 Elke route behalve de deterministische bypass: `direct-<domein>` of `router`. Een agent stelt het antwoord op. Tegenhanger van de bypass; welke van de twee het wordt, hangt af van de intake.
@@ -107,16 +107,31 @@ Een vervolgbericht dat ingaat op een hulpaanbod in het vorige antwoord, zoals "j
 Het aanbod staat alleen onder het bypass-antwoord op een initiële verzetvraag voor wegwielrennen en vervangt dan de slotvraag over het doorzoeken van de KNWU-documenten. Andere bypass-antwoorden blijven zonder aanbod: categorie- en licentievragen, gecombineerde vragen waarin verzet bijzaak is, en verzetvragen voor veldrijden (daar is het verzet vrij).
 
 **Deterministische bypass**:
-Een pure feitelijke lookup-vraag (leeftijdscategorie, licentie, maximaal verzet per discipline, oude categorie-indeling) beantwoordt de app zelf uit `app/knwu_categories.json` met een overzicht met bron en versie — zonder agentgesprek; de Mistral-conversation start dan niet eens. Ook midden in een gesprek: bij een zelfstandige lookup-vraag, of bij een vervolgbericht op een eerdere lookup. Twee ingangen: de app herkent de vraag direct (geen enkele LLM-call), of de bypass volgt pas na de intake (één intake-call) bij een herkende vraag waarvan het geboortejaar alleen nog bevestigd moest worden. De intake vult nooit een gegeven aan dat de gebruiker niet zelf noemde, en maakt van een afgewezen vraag geen bypass.
+Een pure feitelijke lookup-vraag (leeftijdscategorie, licentie, maximaal verzet per discipline, oude categorie-indeling) beantwoordt de app zelf uit `app/domain/knwu_categories.json` met een overzicht met bron en versie — zonder agentgesprek; de Mistral-conversation start dan niet eens. Ook midden in een gesprek: bij een zelfstandige lookup-vraag, of bij een vervolgbericht op een eerdere lookup. Twee ingangen: de app herkent de vraag direct (geen enkele LLM-call), of de bypass volgt pas na de intake (één intake-call) bij een herkende vraag waarvan het geboortejaar alleen nog bevestigd moest worden. De intake vult nooit een gegeven aan dat de gebruiker niet zelf noemde, en maakt van een afgewezen vraag geen bypass.
 
 **Intake (light-model intake)**:
-Eén kleine LLM-call per bericht (`mistral-small-latest` via de Chat Completions API, `app/intake.py`) die het bericht als JSON classificeert: intentie, domein, discipline, geboortejaar, confidence. Bepaalt samen met de herkenning van de app (lookup, onvolledige lookup of geen lookup) de route.
+Eén kleine LLM-call per bericht (`mistral-small-latest` via de Chat Completions API, `app/web/intake.py`) die het bericht als JSON classificeert: intentie, domein, discipline, geboortejaar, confidence. Bepaalt samen met de herkenning van de app (lookup, onvolledige lookup of geen lookup) de route.
 
 **Direct-to-expert**:
 De app start een conversatie direct bij de domeinexpert (via `MISTRAL_AGENT_ID_KNWU`/`_REGIO`/`_CLUB`/`_ARCHIEF`) als de intake het domein met confidence ≥ drempel (`INTAKE_CONFIDENCE_THRESHOLD`, default 0,8) bepaalt — de router-call wordt zo bespaard.
 
 **Fase**:
-De zichtbare stap in de typing-indicator (#93): "Ik lees je vraag…", "Ik bereken de leeftijdscategorie…", "Ik doorzoek de KNWU-regelgeving…", "Ik doorzoek de regio-/clubdocumenten…", "Ik raadpleeg kenniscentrum.knwu.nl…", "Ik stel je antwoord op…". De background-job zet SSE-events (`stream: true`) om in `job["phase"]` (`app/phases.py`); de UI pollt `/chat/status`. Bij een deterministische bypass géén fase — het antwoord verschijnt direct.
+De zichtbare stap in de typing-indicator (#93): "Ik lees je vraag…", "Ik bereken de leeftijdscategorie…", "Ik doorzoek de KNWU-regelgeving…", "Ik doorzoek de regio-/clubdocumenten…", "Ik raadpleeg kenniscentrum.knwu.nl…", "Ik stel je antwoord op…". De background-job zet SSE-events (`stream: true`) om in `job["phase"]` (`app/web/phases.py`); de UI pollt `/chat/status`. Bij een deterministische bypass géén fase — het antwoord verschijnt direct. In de v2-flow (#169) zet de turn-loop de eigen events om in de fase (`app/chat/phases.py`); het GUI-mechanisme (polling op `/chat/status`) is ongewijzigd.
+
+**Turn-loop (v2)**:
+De app-zijdse gespreksloop in `app/chat/turn_loop.py` (ADR-0011, #169): roept de provider-neutrale `chat(system, turns, tools)` aan, consumeert de eigen events (`TextDelta`/`ToolCall`/`Done`/`Error`), voert tool-aanroepen zelf uit en stuurt de resultaten terug het gesprek in — begrensd door het iteratieplafond (`TURN_MAX_ITERATIONS`). Vanaf de laatste iteratie is er een **force-answer**: de call draait zonder tool-definities, met een expliciete instructie als laatste user-bericht (#175); tool-aanroepen die het model dan tóch doet, leiden tot één extra geforceerde ronde vóórdat het plafond echt raise. Fasen worden aan deze eigen events ontleend, niet aan provider-SSE-events.
+
+**Pre-check (v2)**:
+De deterministische lookup als 0-call pre-check vóór de LLM-beurt in de v2-flow (#169): een complete lookup wordt direct beantwoord (bypass), een onvolledige lookup levert een aanvullingsvraag op, een niet-eligibel bericht gaat naar de turn-loop. De light-model intake wordt in de v2-flow niet meer aangeroepen.
+
+**Aanvullingsvraag**:
+Het 0-call antwoord van de pre-check bij een herkende onvolledige lookup (#169): de app vraagt het ontbrekende gegeven (doorgaans het geboortejaar) direct aan de gebruiker, in plaats van de intake te raadplegen. In v1 voltooide de intake die aanvulling.
+
+**FLOW (feature flag)**:
+Omgevingsvariabele `FLOW=v1|v2` voor de cutover naar v2 (ADR-0011, #167): `v1` is de bestaande Mistral-platform-flow, `v2` de eigen turn-loop met provider-adapter. Default `v1`; een ongeldige waarde is een configuratiefout (hard falen).
+
+**Fake provider (scripted adapter)**:
+`app/llm/fake.py`: een provider-adapter zonder netwerk die een script van events afspeelt. Maakt de v2-flow demoable met nep-antwoorden (#169) en de turn-loop testbaar zonder LLM-calls.
 
 **Active-pointer**:
 `scripts/architectures/active` — plat tekstbestand met de naam van de actieve architectuur-variant (`<naam>.json` in dezelfde map). Switchen = andere naam + redeploy; agent-namen blijven identiek, dus `.env`-ids blijven geldig (#95).
@@ -259,8 +274,14 @@ _Avoid_: "de AI" als vage aanduiding; "het brein"
 De volledige invoer naar het taalmodel: system prompt + gespreksgeschiedenis + de nieuwe vraag.
 
 **System prompt**:
-De vaste instructieregel bovenaan de prompt (wie de bot is, welke bronnen leidend zijn, toon, "verzin niets"). Staat per agent in `scripts/prompts/`.
+De vaste instructieregel bovenaan de prompt (wie de bot is, welke bronnen leidend zijn, toon, "verzin niets"). In v1 staat hij per platform-agent in `scripts/prompts/`; in v2 is er één **sturende systeemprompt** voor de enkele agent (`app/chat/prompts/agent-system.md`, #172).
 _Avoid_: "de/ai prompt" als vage term; "instructions" in het Nederlands
+
+**Sturende systeemprompt (v2)**:
+De ene system prompt van de enkele v2-agent (`app/chat/prompts/agent-system.md`, #172), gedestilleerd uit de v1 router-/expert-prompts. Stuurt via **prompt steering** de tool-keuze: bronvolgorde per vraagtype (welke corpus-tool), archief alleen bij wijzigingsvragen, websearch-uitleg in fase 1.
+
+**Corpus-tool (v2)**:
+Een per-corpus zoektool van de enkele v2-agent over de FTS5-index: `zoek_knwu`, `zoek_regio`, `zoek_club`, `zoek_archief` (`app/chat/tools.py`, #171/#172). Elke tool scopeert strikt op één corpus; de bronvolgorde bepaalt welke tool de prompt steering kiest. Naast de corpus-tools zijn `lees_document` (alle chunks van één document in één keer, #176) en `bereken_verzet` tools van dezelfde agent.
 
 **Token**:
 De eenheid waarin een taalmodel tekst verwerkt en rekent (een woord of een deel ervan). Bepaalt zowel de kosten als de maximale lengte van invoer/uitvoer.
@@ -288,10 +309,13 @@ Een tekst omzetten in een vector (lijst getallen) die betekenis vangt, om semant
 Het live binnensturen van het antwoord als reeks events (server-sent events), in plaats van wachten tot het complete antwoord. Maakt fasen en time-to-first-token mogelijk.
 
 **Event / TextDelta**:
-Eén bericht in de stream. In de provider-neutrale v2-interface (`chat(...) -> Iterator[Event]`) zijn de soorten `TextDelta` (stukje antwoordtekst), `ToolCall`, `Done`, `Error`.
+Eén bericht in de stream. In de provider-neutrale v2-interface (`chat(...) -> Iterator[Event]`) zijn de soorten `TextDelta` (stukje antwoordtekst), `ToolCall`, `Done`, `Error` en `Usage` (tokenverbruik van de call, #174).
 
 **Gespreksgeschiedenis**:
 De eerdere berichten van een gesprek die bij elke call worden meegestuurd, zodat het model op volgvragen kan ingaan. In v1 bewaart Mistral deze (conversation_id); v2 bewaart de turns in de eigen SQLite-database (ADR-0011).
+
+**Conversation-store (v2)**:
+De eigen SQLite-opslag van alle beurten van een gesprek (`app/chat/conversation_store.py`, #173), onder de retentie met purge op gespreksniveau (standaard 2 dagen, korter dan de feedback-retentie). Levert de **gespreksgeschiedenis** voor vervolgvragen en vervangt daarmee de platformconversatie-id van v1.
 
 **Prompt caching**:
 Herhaalde invoer (system prompt, documenten) door de provider maar één keer laten verwerken; goedkoper en sneller. In deze app via `PROMPT_CACHE_KEY`.
@@ -301,6 +325,9 @@ Offline modus zonder API-key: `/chat` antwoordt met een duidelijk gemarkeerd `[S
 
 **Latency / time-to-first-token**:
 Doorlooptijd van een vraag; time-to-first-token is de tijd tot het eerste zichtbare stukje antwoord. v2-gate: p50 < 30s (ADR-0011).
+
+**Performance-meting (v2)**:
+De content-vrije cijfers per beurt (`app/feedback/performance.py`, #174): duur van de onderdelen (pre-check, LLM-calls, tools), aantal LLM-calls, tokenverbruik, route en het moment van de eerste zichtbare output. In de eigen SQLite (`turn_performance`), opvraagbaar via `/debug/performance`; de p50/p90-samenvatting is de basis voor de latency-acceptatiegate. Mislukte beurten staan met `ok = 0` en tellen niet mee in de samenvatting.
 
 **Reverse proxy**:
 De server vóór de app die HTTPS regelt en het verkeer doorstuurt (NPM op de NAS, Caddy op de VPS-doel).

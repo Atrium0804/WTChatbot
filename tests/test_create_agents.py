@@ -330,7 +330,7 @@ class RunCreateTests(unittest.TestCase):
         client.beta.agents.create.assert_not_called()
 
     def test_env_var_names_match_app_and_eval_convention(self) -> None:
-        # app/config.py leest MISTRAL_AGENT_ID (router); eval/run_eval.py leest
+        # app/web/config.py leest MISTRAL_AGENT_ID (router); eval/run_eval.py leest
         # MISTRAL_AGENT_ID_<CATEGORIE> per evalset-categorie (knwu/regio/club).
         self.assertEqual(create_agents.env_var_for("router-agent"), "MISTRAL_AGENT_ID")
         self.assertEqual(create_agents.env_var_for("knwu-agent"), "MISTRAL_AGENT_ID_KNWU")

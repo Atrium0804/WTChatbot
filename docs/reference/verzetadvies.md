@@ -9,16 +9,18 @@ Exacte details van het verzetadvies: routes, herkenning, de rekentool `bereken_v
 
 | Bestand | Inhoud |
 | --- | --- |
-| `app/verzet_advies.py` | Rekenmodule: `advise()`, invoervalidatie, adviezen |
-| `app/function_calls.py` | Tool-schema `BEREKEN_VERZET_TOOL`, `execute()`, function-call-lus `run_turn()` |
-| `app/lookups.py` | `asks_verzetadvies()`, verzetaanbod (`VERZET_OFFER`, `accepted_verzet_offer()`, `verzet_offer_context()`) |
-| `app/intake.py` | `route_before_intake()`: route `direct-verzet` zonder intake-call |
-| `scripts/prompts/verzet-agent.md` | Prompt: uitvraagvolgorde, antwoordvorm, richtlijnen, Park Tool-links |
+| `app/domain/verzet_advies.py` | Rekenmodule: `advise()`, invoervalidatie, adviezen |
+| `app/domain/verzet_tool.py` | #172: gedeelde tool-uitvoering van `bereken_verzet` (schema `PARAMETERS`, validatie, `Outcome`, `execute()`) — hergebruikt door v1 én v2 |
+| `app/web/function_calls.py` | v1: verpakt de gedeelde tool in `BEREKEN_VERZET_TOOL`, `execute()`, function-call-lus `run_turn()` |
+| `app/chat/tools.py` | v2 (#172): `bereken_verzet` als een van de tools van de enkele agent (`tool_specs()`/`execute_tool()`); zie [chat.md](chat.md) |
+| `app/domain/lookups.py` | `asks_verzetadvies()`, verzetaanbod (`VERZET_OFFER`, `accepted_verzet_offer()`, `verzet_offer_context()`) |
+| `app/web/intake.py` | `route_before_intake()`: route `direct-verzet` zonder intake-call |
+| `scripts/prompts/verzet-agent.md` | v1 prompt: uitvraagvolgorde, antwoordvorm, richtlijnen, Park Tool-links (in v2 gedestilleerd in `app/chat/prompts/agent-system.md`) |
 | `scripts/architectures/huidig.json` | `verzet-agent`: geen library, geen websearch, `function_tools: ["bereken_verzet"]` |
 
 ## Routes
 
-`intake.route_before_intake()` kiest vóór de intake-call. App (`app/main.py`) en eval (`eval/run_eval.py`) gebruiken dezelfde functie.
+`intake.route_before_intake()` kiest vóór de intake-call. App (`app/web/main.py`) en eval (`eval/run_eval.py`) gebruiken dezelfde functie.
 
 | Situatie | Route | Trace-reden | Intake-call |
 | --- | --- | --- | --- |
@@ -32,7 +34,7 @@ Bij `verzet_offer_accepted` start een nieuwe Mistral-conversatie met de bypass-f
 
 ## Herkenning van een vraag om verzetadvies
 
-`lookups.asks_verzetadvies(text)` in `app/lookups.py` bevat de exacte patronen; `app/tests/fixtures/routecontract.yaml` legt de voorbeelden vast.
+`lookups.asks_verzetadvies(text)` in `app/domain/lookups.py` bevat de exacte patronen; `app/tests/fixtures/routecontract.yaml` legt de voorbeelden vast.
 
 | Bericht | Vraag om verzetadvies | Waarom |
 | --- | --- | --- |
@@ -101,7 +103,7 @@ Daarbuiten geeft de tool `{"error": ...}` met een Nederlandse melding (`invalid_
 | Topsnelheid (km/u) | zwaarste verzet × 100 omw/min × 60 / 1000 |
 | Binnen het maximaal toegestane verzet | zwaarste verzet ≤ maximum (gelijk is toegestaan) |
 
-Het maximaal toegestane verzet komt uit `app/knwu_categories.json` (art. 20.1.007), alleen voor wegwielrennen.
+Het maximaal toegestane verzet komt uit `app/domain/knwu_categories.json` (art. 20.1.007), alleen voor wegwielrennen.
 
 ### Adviezen
 

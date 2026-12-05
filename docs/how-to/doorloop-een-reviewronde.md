@@ -16,7 +16,7 @@ Hoe je één [reviewronde](../../GLOSSARY.md) doorloopt: de vaste scenario's uit
    $env:DATABASE_PATH = "data\reviewronde-large-fixeval.db"
    $env:RATE_LIMIT_PER_HOUR = "500"
    cd app
-   python -m uvicorn main:app --port 8000 --reload
+   python -m uvicorn web.main:app --port 8000 --reload
    ```
    
    `DATABASE_PATH` is relatief aan `app/`; `app/data/` staat in `.gitignore`.
@@ -33,7 +33,7 @@ Hoe je één [reviewronde](../../GLOSSARY.md) doorloopt: de vaste scenario's uit
 
 4. **Laat een AI het rapport analyseren.** Geef het rapport aan een AI-agent (bijvoorbeeld Copilot in deze repo) met de opdracht om per duim omlaag te bepalen:
    
-   - de oorzaak: prompt (`scripts/prompts/`), ontbrekend of verouderd document (`knowledge-documents/`), routing (verkeerde agent of handoff) of de app (contextregels in `app/context.py`);
+   - de oorzaak: prompt (`scripts/prompts/`), ontbrekend of verouderd document (`knowledge-documents/`), routing (verkeerde agent of handoff) of de app (contextregels in `app/web/context.py`);
    - een concreet voorstel voor de wijziging.
    
    De AI wijzigt nog niets. Bij twijfel over de antwoordende agent: zie [Feedback raadplegen voor triage](raadpleeg-feedback-voor-triage.md) voor `scripts/trace_conversation.py`.

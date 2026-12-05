@@ -6,7 +6,7 @@
     Kopieert naar /volume1/docker/wtchatbot/ op de NAS:
       - app/docker-compose.nas.yml uit deze repo  -> docker-compose.yaml (NAS-variant, via NPM)
       - de app-source uit app/ van deze repo      -> app/ (build-context; de NAS buildt de image zelf)
-        (losse bestanden + de mappen static/ en prompts/; in totaal 5 ssh/scp-verbindingen)
+        (losse bestanden + alle package-mappen m.u.v. data/, tests/, __pycache__/)
 
     Usage:
       .\scripts\deploy-nas.ps1              # dry-run: toon wat WOULD worden gekopieerd (veilig, default)
@@ -40,7 +40,7 @@ $RepoDir = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path) 
 $AppSrc  = Join-Path $RepoDir 'app'
 Set-Location $RepoDir
 
-if (-not (Test-Path (Join-Path $AppSrc 'main.py'))) {
+if (-not (Test-Path (Join-Path $AppSrc 'web' 'main.py'))) {
     throw "app/ niet gevonden in '$AppSrc' — draai dit script vanuit de WTChatbot-repo."
 }
 
@@ -53,10 +53,16 @@ $RemoteApp = "$NasRoot/$Service/app"
 # App-source uit app/ wordt de build-context op de NAS: alle losse bestanden
 # plus de mappen die de app runtime nodig heeft. tests/, __pycache__/ en data/
 # gaan niet mee; .env wordt expliciet uitgesloten.
+# SCOP: relatieve paden (app/...) — een Windows-pad als 'C:\...' bevat een
+# dubbele punt en wordt door scp als remote host geinterpreteerd.
 $AppFiles = Get-ChildItem -Path $AppSrc -File -Force |
     Where-Object { $_.Name -ne '.env' } |
-    ForEach-Object { $_.FullName }
-$AppDirs = @('static', 'prompts') | ForEach-Object { Join-Path $AppSrc $_ }
+    ForEach-Object { "app/$($_.Name)" }
+# Alle package-mappen uit app/ gaan mee (domain, web, feedback, static, chat,
+# llm, knowledge, ...); data/ (blijft op de NAS), tests/ en cache-mappen niet.
+$AppDirs = Get-ChildItem -Path $AppSrc -Directory |
+    Where-Object { $_.Name -notin @('data', 'tests', '__pycache__', '.pytest_cache') } |
+    ForEach-Object { "app/$($_.Name)" }
 
 # Niet-interactief (BatchMode, -n: geen stdin van de console) en met timeouts,
 # zodat een haperende verbinding afbreekt in plaats van eindeloos te hangen.
@@ -76,7 +82,7 @@ function Send-Scp([string[]]$Sources, [string]$Remote, [switch]$Recurse) {
     if ($LASTEXITCODE -ne 0) { throw "scp failed for $($Sources -join ', ') (exit $LASTEXITCODE)" }
 }
 
-$Compose = Join-Path $AppSrc 'docker-compose.nas.yml'
+$Compose = 'app/docker-compose.nas.yml'  # relatief, zie scop-opmerking hierboven
 if ($Apply) {
     Invoke-Remote "mkdir -p `"$RemoteApp`"" 'mkdir'
     Send-Scp @($Compose) "$NasRoot/$Service/docker-compose.yaml"
@@ -84,11 +90,11 @@ if ($Apply) {
     Send-Scp $AppFiles "$RemoteApp/"
     Write-Host "  sent: $($AppFiles.Count) bestanden uit app/ -> $RemoteApp/"
     Send-Scp $AppDirs "$RemoteApp/" -Recurse
-    Write-Host "  sent: app/static, app/prompts -> $RemoteApp/"
+    Write-Host "  sent: app/$($AppDirs.Count) mappen ($(($AppDirs | Split-Path -Leaf) -join ', ')) -> $RemoteApp/"
 } else {
     Write-Host "  would send: app/docker-compose.nas.yml -> $NasRoot/$Service/docker-compose.yaml"
     foreach ($f in $AppFiles) { Write-Host "  would send: app/$(Split-Path -Leaf $f) -> $RemoteApp/" }
-    Write-Host "  would send: app/static, app/prompts -> $RemoteApp/"
+    Write-Host "  would send: app/$($AppDirs.Count) mappen ($(($AppDirs | Split-Path -Leaf) -join ', ')) -> $RemoteApp/"
 }
 
 if ($Apply -and $Up) {

@@ -1,4 +1,4 @@
-"""Drift-check: app/knwu_categories.json moet overeenkomen met Titel 20 in de
+"""Drift-check: app/domain/knwu_categories.json moet overeenkomen met Titel 20 in de
 KNWU-bibliotheek (knowledge-documents/knwu/). Faalt deze test na een
 library-update, werk dan het JSON-bestand bij (bron, versie, indeling).
 """
@@ -10,11 +10,11 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RULES_PATH = ROOT / "app" / "knwu_categories.json"
+RULES_PATH = ROOT / "app" / "domain" / "knwu_categories.json"
 KNWU_DIR = ROOT / "knowledge-documents" / "knwu"
 sys.path.insert(0, str(ROOT / "app"))
 
-import knwu_categories  # noqa: E402
+from domain import knwu_categories  # noqa: E402
 
 
 def strip_markers(text: str) -> str:

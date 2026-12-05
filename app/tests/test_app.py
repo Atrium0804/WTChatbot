@@ -27,9 +27,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-import config  # noqa: E402
-import store  # noqa: E402
-from main import create_app  # noqa: E402
+from web import config  # noqa: E402
+from feedback import store  # noqa: E402
+from web.main import create_app  # noqa: E402
 
 
 _open_clients: list[TestClient] = []
@@ -194,7 +194,7 @@ def test_feedback_negative_stores_history_capped_at_counter(tmp_path):
 
 
 def test_feedback_history_answer_capped(tmp_path, monkeypatch):
-    import main
+    from web import main
 
     monkeypatch.setattr(main, "stub_answer", lambda message: "x" * 5000)
     db = str(tmp_path / "test.db")
@@ -333,7 +333,7 @@ REAL_OUTPUTS = [
 
 
 def test_extract_text_real_conversations_shape():
-    import mistral_client
+    from web import mistral_client
 
     assert mistral_client.extract_text(REAL_OUTPUTS) == (
         "Het antwoord is 6,70 meter.\n\nBron: TITEL_20.pdf, versie 2026-09-21"
@@ -341,7 +341,7 @@ def test_extract_text_real_conversations_shape():
 
 
 def test_extract_text_string_content():
-    import mistral_client
+    from web import mistral_client
 
     outputs = [{"type": "message.output", "content": "platte tekst"}]
     assert mistral_client.extract_text(outputs) == "platte tekst"
@@ -351,7 +351,7 @@ def test_extract_text_skips_text_before_handoff():
     """Tekst vóór een handoff (bv. de router die 'ik geef je door' meldt) is
     geen antwoord; alleen de agent na de laatste handoff spreekt de gebruiker
     aan. Shape uit een echte conversatie (2026-11-12)."""
-    import mistral_client
+    from web import mistral_client
 
     outputs = [
         {
@@ -507,7 +507,7 @@ def test_cache_control_headers(tmp_path):
 
 def test_mistral_timeout_default_180():
     # review 2026-11-12: websearch/handoff-runs liepen op de 60s in een timeout
-    import mistral_client
+    from web import mistral_client
 
     assert mistral_client.DEFAULT_TIMEOUT == 180
 
@@ -520,9 +520,9 @@ def test_index_shows_thinking_message(tmp_path):
 def fake_mistral(monkeypatch) -> list[dict]:
     """Zet de app in Mistral-mode met gemockte intake + stream_answer (#91/#93);
     geef de stream-calls. De intake-fallback routeert naar de router."""
-    import config
-    import intake
-    import mistral_client
+    from web import config
+    from web import intake
+    from web import mistral_client
 
     calls: list[dict] = []
 
@@ -629,9 +629,9 @@ MARKER_CONTENT = MARKER.removeprefix("[BRONCONFLICT]").strip()
 
 
 def fake_mistral_answer(monkeypatch, answer: str) -> None:
-    import config
-    import intake
-    import mistral_client
+    from web import config
+    from web import intake
+    from web import mistral_client
 
     def stream_answer(**kwargs):
         return "conv-1", answer
@@ -735,9 +735,9 @@ def test_chat_does_not_block_healthz_during_slow_mistral_call(tmp_path, monkeypa
     deterministisch, en faalt nog steeds tegen de blocking variant uit HEAD."""
     import httpx
 
-    import config
-    import intake
-    import mistral_client
+    from web import config
+    from web import intake
+    from web import mistral_client
 
     release = threading.Event()
     mock_started = threading.Event()
@@ -839,9 +839,9 @@ def test_status_endpoint_returns_done_with_answer(tmp_path, monkeypatch):
 
 def test_status_endpoint_returns_error_on_mistral_failure(tmp_path, monkeypatch):
     """#85: bij een fout in de background task geeft de status error."""
-    import config
-    import intake
-    import mistral_client
+    from web import config
+    from web import intake
+    from web import mistral_client
 
     def failing_stream(**kwargs):
         raise RuntimeError("Mistral API timeout na 180s")
@@ -861,8 +861,8 @@ def test_status_endpoint_returns_error_on_mistral_failure(tmp_path, monkeypatch)
 def test_category_followup_returns_answer_from_flat_mistral_stream(tmp_path, monkeypatch):
     from unittest.mock import Mock
 
-    import intake
-    import mistral_client
+    from web import intake
+    from web import mistral_client
 
     lines = [
         "data: " + json.dumps(payload) for payload in [
@@ -918,9 +918,9 @@ def test_lookup_bypass_in_mistral_mode_returns_200_direct(tmp_path, monkeypatch)
     """#91: pure lookup in Mistral-mode -> synchroon 200, 0 LLM-calls, geen job."""
     from datetime import date
 
-    import config
-    import intake
-    import mistral_client
+    from web import config
+    from web import intake
+    from web import mistral_client
 
     calls: list[dict] = []
     monkeypatch.setattr(config, "MISTRAL_API_KEY", "test-key")
@@ -1152,8 +1152,8 @@ def test_lookup_bypass_b2_heeft_bron_regel(lookup_client, monkeypatch):
 
 def install_lookup_mistral(monkeypatch, classify) -> list[tuple[str, dict]]:
     """Mistral-mode met de gegeven nep-intake; geef alle modelcalls (intake en agent)."""
-    import intake
-    import mistral_client
+    from web import intake
+    from web import mistral_client
 
     model_calls: list[tuple[str, dict]] = []
 
@@ -1187,7 +1187,7 @@ def overview_rows(answer: str) -> list[tuple[str, str, str]]:
 
 
 def test_current_intake_completion_bypasses_and_commits_the_profile(lookup_client, monkeypatch):
-    import intake
+    from web import intake
 
     model_calls = install_lookup_mistral(
         monkeypatch, lambda **kw: {**intake.FALLBACK, "intentie": "lookup", "geboortejaar": 2012}
@@ -1211,8 +1211,8 @@ def test_current_intake_completion_bypasses_and_commits_the_profile(lookup_clien
 def test_positive_reply_to_the_verzet_offer_starts_the_verzet_agent_with_the_bypass_facts(
     lookup_client, monkeypatch
 ):
-    import intake
-    import lookups
+    from web import intake
+    from domain import lookups
 
     model_calls = install_lookup_mistral(monkeypatch, lambda **kw: dict(intake.FALLBACK))
     monkeypatch.setattr(config, "EXPERT_AGENT_IDS", {"verzet": "verzet-id"})
@@ -1246,7 +1246,7 @@ def test_positive_reply_to_the_verzet_offer_starts_the_verzet_agent_with_the_byp
 def test_verzetadvies_request_goes_straight_to_the_verzet_agent_without_intake(
     lookup_client, monkeypatch, message
 ):
-    import intake
+    from web import intake
 
     model_calls = install_lookup_mistral(monkeypatch, lambda **kw: dict(intake.FALLBACK))
     monkeypatch.setattr(config, "EXPERT_AGENT_IDS", {"knwu": "knwu-id", "verzet": "verzet-id"})
@@ -1261,7 +1261,7 @@ def test_verzetadvies_request_goes_straight_to_the_verzet_agent_without_intake(
 
 
 def test_verzetadvies_request_without_a_configured_verzet_agent_fails_hard(lookup_client, monkeypatch):
-    import intake
+    from web import intake
 
     model_calls = install_lookup_mistral(monkeypatch, lambda **kw: dict(intake.FALLBACK))
     monkeypatch.setattr(config, "EXPERT_AGENT_IDS", {"knwu": "knwu-id"})
@@ -1276,7 +1276,7 @@ def test_verzetadvies_request_without_a_configured_verzet_agent_fails_hard(looku
 
 
 def test_other_reply_to_the_verzet_offer_follows_the_normal_route(lookup_client, monkeypatch):
-    import intake
+    from web import intake
 
     model_calls = install_lookup_mistral(monkeypatch, lambda **kw: dict(intake.FALLBACK))
     monkeypatch.setattr(config, "EXPERT_AGENT_IDS", {"verzet": "verzet-id"})
@@ -1294,7 +1294,7 @@ def test_other_reply_to_the_verzet_offer_follows_the_normal_route(lookup_client,
 
 
 def test_intake_cannot_invent_a_birth_year_but_the_pending_question_remains(lookup_client, monkeypatch):
-    import intake
+    from web import intake
 
     model_calls = install_lookup_mistral(
         monkeypatch,
@@ -1366,7 +1366,7 @@ def test_intake_cannot_invent_a_birth_year_but_the_pending_question_remains(look
 def test_lookup_followups_use_the_conversation_profile_without_model_calls(
     lookup_client, monkeypatch, today, messages, heading, expected_rows
 ):
-    import intake
+    from web import intake
 
     model_calls = install_lookup_mistral(monkeypatch, lambda **kw: dict(intake.FALLBACK))
     client = lookup_client(today)
@@ -1390,7 +1390,7 @@ def test_lookup_followups_use_the_conversation_profile_without_model_calls(
     ids=["same-topic-why", "contradiction-in-one-message", "topic-change"],
 )
 def test_substantive_or_rejected_turn_ends_profile_reuse(lookup_client, monkeypatch, messages):
-    import intake
+    from web import intake
 
     model_calls = install_lookup_mistral(
         monkeypatch, lambda **kw: {**intake.FALLBACK, "intentie": "lookup", "geboortejaar": 2015}
@@ -1410,7 +1410,7 @@ def test_substantive_or_rejected_turn_ends_profile_reuse(lookup_client, monkeypa
 
 
 def test_lookup_state_is_isolated_per_conversation(lookup_client, monkeypatch):
-    import intake
+    from web import intake
 
     install_lookup_mistral(monkeypatch, lambda **kw: dict(intake.FALLBACK))
     client = lookup_client()
@@ -1431,7 +1431,7 @@ QUESTION_ABOUT_CLUB_RACE = (
 def test_bare_year_after_restart_is_a_first_turn_again(lookup_client, monkeypatch):
     """#143 S11: een herstart wist lookup-toestand en agentgesprek; een kaal
     jaartal is dan weer een eigen lookup."""
-    import intake
+    from web import intake
 
     install_lookup_mistral(monkeypatch, lambda **kw: dict(intake.FALLBACK))
     before_restart = lookup_client()
@@ -1445,8 +1445,8 @@ def test_bare_year_after_restart_is_a_first_turn_again(lookup_client, monkeypatc
 
 def test_bare_year_sent_while_the_agent_answers_goes_to_the_agent(lookup_client, monkeypatch):
     """#143 S12: de beurt telt al bij acceptatie, niet pas als het agentantwoord er is."""
-    import intake
-    import mistral_client
+    from web import intake
+    from web import mistral_client
 
     install_lookup_mistral(monkeypatch, lambda **kw: dict(intake.FALLBACK))
     agent_started = threading.Event()
@@ -1484,7 +1484,7 @@ def test_older_intake_job_cannot_overwrite_newer_lookup_state(
     publiceert geen lookup-toestand meer; zijn eigen antwoord/status blijft."""
     import httpx
 
-    import intake
+    from web import intake
 
     older_message = "Welk verzet? 2012"
     older_started = threading.Event()
@@ -1554,9 +1554,9 @@ def test_older_intake_job_cannot_overwrite_newer_lookup_state(
 
 def test_direct_to_expert_route_uses_expert_env_id(tmp_path, monkeypatch):
     """#88/#91: intake met hoge confidence start direct bij de expert, niet bij de router."""
-    import config
-    import intake
-    import mistral_client
+    from web import config
+    from web import intake
+    from web import mistral_client
 
     stream_calls: list[dict] = []
 
@@ -1589,9 +1589,9 @@ def test_direct_to_expert_route_uses_expert_env_id(tmp_path, monkeypatch):
 
 
 def test_router_route_when_confidence_low(tmp_path, monkeypatch):
-    import config
-    import intake
-    import mistral_client
+    from web import config
+    from web import intake
+    from web import mistral_client
 
     stream_calls: list[dict] = []
 
@@ -1623,10 +1623,10 @@ def test_job_phases_follow_sse_events(tmp_path, monkeypatch):
 
     import httpx
 
-    import config
-    import intake
-    import mistral_client
-    import phases
+    from web import config
+    from web import intake
+    from web import mistral_client
+    from web import phases
 
     def classify(**kwargs):
         return dict(intake.FALLBACK)
@@ -1679,9 +1679,9 @@ def test_job_phases_follow_sse_events(tmp_path, monkeypatch):
 
 def test_stream_start_error_falls_back_to_non_streaming(tmp_path, monkeypatch):
     """#93: als de SSE-call niet start, valt de job terug op de non-streaming call."""
-    import config
-    import intake
-    import mistral_client
+    from web import config
+    from web import intake
+    from web import mistral_client
 
     fallback_calls: list[dict] = []
 

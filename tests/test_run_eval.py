@@ -8,6 +8,8 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "eval"))
 
 import run_eval
+from llm import events as llm_events  # noqa: E402  (app-path staat na import run_eval op sys.path)
+from llm import fake as llm_fake  # noqa: E402
 
 EVALSET = Path(run_eval.EVAL_DIR) / "evalset.yaml"
 PEILDATUM = run_eval.load_peildatum(EVALSET)
@@ -1162,6 +1164,7 @@ class PeildatumTests(unittest.TestCase):
         with (
             patch.object(run_eval, "load_dotenv"),
             patch.dict(os.environ, {"MISTRAL_API_KEY": "key"}),
+            patch.object(sys, "argv", ["run_eval.py"]),  # strikte parse_args onder pytest
             patch.object(run_eval, "plan_entry", side_effect=capture),
             self.assertRaises(Stop),
         ):
@@ -1176,3 +1179,390 @@ class PeildatumTests(unittest.TestCase):
             path.write_text("evalset: []\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "peildatum"):
                 run_eval.load_peildatum(path)
+
+
+class SelectieTests(unittest.TestCase):
+    """#175: benoemde selecties in evalset.yaml + --selectie in de runner,
+    voor een snelle vergelijking (bv. v1 vs v2) zonder de hele set te draaien."""
+
+    def setUp(self) -> None:
+        self.entries = run_eval.load_evalset(EVALSET)
+        self.selecties = run_eval.load_selecties(EVALSET)
+
+    def test_snel_selectie_heeft_vijf_unieke_bekende_ids(self) -> None:
+        ids = self.selecties["snel"]
+        self.assertEqual(len(ids), 5)
+        self.assertEqual(len(set(ids)), 5)  # geen dubbelingen
+        bekend = {e["id"] for e in self.entries}
+        self.assertTrue(set(ids) <= bekend)
+
+    def test_select_entries_filtert_in_evalset_volgorde(self) -> None:
+        gekozen = run_eval.select_entries(self.entries, self.selecties, "snel")
+        ids = {e["id"] for e in gekozen}
+        self.assertEqual(ids, set(self.selecties["snel"]))
+        # evalset-volgorde, niet de volgorde in het selecties-blok
+        evalset_order = [e["id"] for e in self.entries]
+        self.assertEqual([e["id"] for e in gekozen], [i for i in evalset_order if i in ids])
+
+    def test_onbekende_selectie_naam_raises(self) -> None:
+        with self.assertRaisesRegex(RuntimeError, "Onbekende selectie 'bestaat-niet'.*snel"):
+            run_eval.select_entries(self.entries, self.selecties, "bestaat-niet")
+
+    def test_selectie_met_onbekend_id_raises(self) -> None:
+        selecties = {"x": ["knwu-actuele-versie-titel20", "deze-bestaat-niet"]}
+        with self.assertRaisesRegex(RuntimeError, "niet in de evalset.*deze-bestaat-niet"):
+            run_eval.select_entries(self.entries, selecties, "x")
+
+    def test_parse_args_selectie(self) -> None:
+        self.assertEqual(run_eval.parse_args(["--selectie", "snel"]).selectie, "snel")
+        self.assertIsNone(run_eval.parse_args([]).selectie)
+
+    def test_parse_args_tikfout_in_flag_faalt_hard(self) -> None:
+        # een tikfout (--selectiee) mag niet stilletjes de hele set draaien
+        with self.assertRaises(SystemExit):
+            run_eval.parse_args(["--selectiee", "snel"])
+
+    def test_main_draait_alleen_de_selectie(self) -> None:
+        import tempfile
+
+        gezien: list[str] = []
+
+        def fake_plan(entry, api_key, today, rules):
+            gezien.append(entry["id"])
+            return {
+                "route": "router", "route_reden": "via_router", "agent_id": "ag_router",
+                "lookup": None, "intake_ms": 0.0, "offer": None,
+            }
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with (
+                patch.object(run_eval, "load_dotenv"),
+                patch.dict(os.environ, {"MISTRAL_API_KEY": "key"}),
+                patch.object(sys, "argv", ["run_eval.py", "--selectie", "snel"]),
+                patch.object(run_eval, "load_evalset", return_value=self.entries),
+                patch.object(run_eval, "load_peildatum", return_value=PEILDATUM),
+                patch.object(run_eval, "load_selecties", return_value=self.selecties),
+                patch.object(run_eval, "EVAL_DIR", Path(tmp)),  # last_run.json niet overschrijven
+                patch.object(run_eval, "plan_entry", side_effect=fake_plan),
+                patch.object(
+                    run_eval, "run_conversation",
+                    return_value={"antwoord": "", "trace": [], "error": ""},
+                ),
+            ):
+                run_eval.main()
+        ids = set(self.selecties["snel"])
+        verwacht = [e["id"] for e in self.entries if e["id"] in ids]
+        self.assertEqual(gezien, verwacht)
+        self.assertEqual(len(gezien), 5)
+
+    def test_snel_vragen_gaan_via_een_llm_route(self) -> None:
+        # een timingvergelijking heeft alleen zin bij vragen die echt een
+        # LLM-call doen; bypass is 0 ms en zegt niets over de doorlooptijd
+        env = {
+            "MISTRAL_AGENT_ID": "ag_router",
+            "MISTRAL_AGENT_ID_KNWU": "ag_knwu",
+            "MISTRAL_AGENT_ID_REGIO": "ag_regio",
+            "MISTRAL_AGENT_ID_CLUB": "ag_club",
+        }
+        intake_result = {
+            "intentie": "regelgeving",
+            "domein": "knwu",
+            "discipline": "onbekend",
+            "geboortejaar": None,
+            "leeftijd": None,
+            "confidence": 0.95,
+        }
+        rules = run_eval.knwu_categories.load_rules()
+        for e in run_eval.select_entries(self.entries, self.selecties, "snel"):
+            with self.subTest(e["id"]):
+                with patch.dict(os.environ, env), patch.object(
+                    run_eval.intake, "classify_message", return_value=dict(intake_result)
+                ):
+                    plan = run_eval.plan_entry(e, "key", PEILDATUM, rules)
+                self.assertNotEqual(plan["route"], "bypass", e["id"])
+                self.assertIsNotNone(plan["agent_id"])
+
+
+class V2FlowTests(unittest.TestCase):
+    """#175: --flow v2 in de eval-runner — de v2-turn-loop gespiegeld aan de
+    app (pre-check + run_turn + corpus-tools), websearch-cases uitgesloten
+    mét toelichting, side-by-side met v1 in last_run_<flow>.json."""
+
+    def setUp(self) -> None:
+        self.entries = {e["id"]: e for e in run_eval.load_evalset(EVALSET)}
+        self.rules = run_eval.knwu_categories.load_rules()
+
+    def run_v2(self, entry: dict, chat_fn, knowledge_db: str = ":memory:") -> dict:
+        v2 = run_eval.V2Setup(chat_fn=chat_fn, knowledge_db=knowledge_db, max_iterations=5)
+        return run_eval.run_entry_v2(entry, v2, today=PEILDATUM, rules=self.rules)
+
+    def mini_index(self, tmp: str) -> str:
+        """Bouw een deterministische mini-FTS5-index in tmp (geen echte data nodig)."""
+        root = Path(tmp) / "knowledge-documents"
+        knwu = root / "knwu"
+        knwu.mkdir(parents=True)
+        (knwu / "TITEL_20-test.md").write_text(
+            "# TITEL 20 test\n\nMaximaal toegestaan verzet U15 wegwielrennen: 6,70 meter.\n",
+            encoding="utf-8",
+        )
+        db = str(Path(tmp) / "knowledge.db")
+        run_eval.knowledge_index.build_index(db, root)
+        return db
+
+    def test_parse_args_flow(self) -> None:
+        self.assertEqual(run_eval.parse_args([]).flow, "v1")
+        self.assertEqual(run_eval.parse_args(["--flow", "v2"]).flow, "v2")
+        with self.assertRaises(SystemExit):
+            run_eval.parse_args(["--flow", "v3"])
+
+    def test_split_websearch_v2_sluit_alleen_websearch_uit_met_reden(self) -> None:
+        over, skipped = run_eval.split_websearch_v2(list(self.entries.values()))
+        self.assertNotIn("knwu-verzekering-dekking", {e["id"] for e in over})
+        self.assertEqual(len(over), len(self.entries) - 1)
+        self.assertEqual([s["id"] for s in skipped], ["knwu-verzekering-dekking"])
+        self.assertEqual(skipped[0]["type"], "websearch")
+        self.assertIn("websearch", skipped[0]["reden"])
+
+    def test_v2_bypass_entry_maakt_geen_llm_call(self) -> None:
+        calls: list[int] = []
+
+        def chat(system, turns, tools):
+            calls.append(1)
+            yield llm_events.Done(answer="mag niet van de fake")
+
+        entry = self.entries["knwu-b1-overzicht-geboortejaar-2014"]  # verwacht_route: bypass
+        run = self.run_v2(entry, llm_fake.scripted_chat(chat))
+        self.assertEqual(run["route"], "bypass")
+        self.assertEqual(run["llm_calls"], 0)
+        self.assertEqual(calls, [])  # pre-check answering zonder turn-loop
+        self.assertIn("Geboortejaar 2014", run["antwoord"])
+        self.assertEqual(run["error"], "")
+        self.assertIsNotNone(run["first_output_ms"])
+
+    def test_v2_agent_entry_draait_turn_loop_met_tools(self) -> None:
+        seen: dict = {}
+
+        def chat(system, turns, tools):
+            seen["system"] = system
+            seen["tools"] = [t.name for t in tools]
+            seen["turns"] = list(turns)
+            yield llm_events.TextDelta(
+                "U14.\n\nBron: TITEL_20-Jeugdwielrennen_20260921, versie 2026-09-21"
+            )
+            yield llm_events.Done()
+
+        entry = self.entries["knwu-categorie-jongen-2013"]
+        run = self.run_v2(entry, llm_fake.scripted_chat(chat))
+        self.assertEqual(run["route"], "agent")
+        self.assertEqual(run["route_reden"], "v2_turn_loop")
+        self.assertEqual(run["llm_calls"], 1)
+        self.assertIn("U14", run["antwoord"])
+        self.assertIsNotNone(run["first_output_ms"])
+        self.assertIn("taalniveau: B2", seen["system"])
+        self.assertIn("bronvolgorde", seen["system"].lower())
+        # #175: de datum (peildatum) zit in de v2-system prompt van de runner
+        self.assertIn("Vandaag is het", seen["system"])
+        self.assertIn("9 november 2026", seen["system"])
+        self.assertEqual(
+            seen["tools"],
+            ["zoek_knwu", "zoek_regio", "zoek_club", "zoek_archief", "lees_document", "bereken_verzet"],
+        )
+        self.assertEqual(len(seen["turns"]), 1)  # alleen de vraag, geen history
+        self.assertEqual(run["trace"][-1]["function_calls"], [])
+        # flow=v2 in check_entry: v1-route direct-knwu wordt niet geassert, agent-check vervalt
+        result = run_eval.check_entry(
+            entry, run["antwoord"], run["trace"], route=run["route"], flow="v2"
+        )
+        self.assertTrue(result["route_ok"])
+        self.assertTrue(result["agent_ok"])
+
+    def test_v2_tool_call_wordt_app_zijdig_uitgevoerd(self) -> None:
+        import tempfile
+
+        rounds: list[list] = []
+
+        def chat(system, turns, tools):
+            rounds.append(list(turns))
+            if len(rounds) == 1:
+                yield llm_events.ToolCall(
+                    call_id="t1", name="zoek_knwu",
+                    arguments='{"query": "maximaal toegestaan verzet U15 wegwielrennen"}',
+                )
+            else:
+                yield llm_events.TextDelta(
+                    "Maximaal 6,70 meter.\n\nBron: TITEL_20-test, versie 2026"
+                )
+                yield llm_events.Done()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            db = self.mini_index(tmp)  # deterministische fixture, geen echte index nodig
+            entry = self.entries["knwu-inschrijfgeld-jeugd"]  # agent-route, geen bypass
+            run = self.run_v2(entry, llm_fake.scripted_chat(chat), knowledge_db=db)
+        self.assertEqual(run["error"], "")
+        self.assertEqual(run["llm_calls"], 2)  # tool-ronde + antwoord-ronde
+        self.assertEqual(run["trace"][-1]["function_calls"], ["zoek_knwu"])
+        tool_turns = [t for t in rounds[1] if isinstance(t, llm_events.ToolResultTurn)]
+        self.assertEqual(len(tool_turns), 1)
+        self.assertEqual(tool_turns[0].name, "zoek_knwu")
+        # echte FTS5-treffer uit de fixture-index, niet alleen een lege hits-lijst
+        self.assertIn("6,70 meter", tool_turns[0].content)
+        self.assertIn("TITEL_20-test", tool_turns[0].content)
+
+    def test_v2_beurten_bouwen_history_voor_vervolgvraag(self) -> None:
+        seen: list[list] = []
+
+        def chat(system, turns, tools):
+            seen.append(list(turns))
+            yield llm_events.TextDelta(f"antwoord {len(seen)}")
+            yield llm_events.Done()
+
+        entry = self.entries["regio-nk-kwalificatie"]  # beurten + vraag, beide agent
+        run = self.run_v2(entry, llm_fake.scripted_chat(chat))
+        self.assertEqual(len(run["trace"]), 2)
+        self.assertEqual(len(seen), 2)
+        # tweede call: [User(beurt 1), Assistant(antwoord 1), User(vraag)]
+        self.assertEqual(len(seen[1]), 3)
+        self.assertEqual(seen[1][-1].content, "NK wegwielrennen")
+        self.assertEqual(run["antwoord"], "antwoord 2")
+
+    def test_v2_verzet_offer_gaat_als_context_de_beurt_in(self) -> None:
+        seen: list[list] = []
+
+        def chat(system, turns, tools):
+            seen.append(list(turns))
+            yield llm_events.TextDelta("Welk kettingblad heeft de fiets?")
+            yield llm_events.Done()
+
+        entry = self.entries["verzet-hulpaanbod-aangenomen"]  # bypass-beurt + "Ja, graag"
+        run = self.run_v2(entry, llm_fake.scripted_chat(chat))
+        # eerste beurt is bypass (geen chat-call); alleen "Ja, graag" gaat naar de agent
+        self.assertEqual(len(seen), 1)
+        self.assertEqual(run["route"], "agent")
+        self.assertIn("7,68", seen[0][-1].content)  # bypass-feiten uit het aanbod als context
+
+    def test_v2_error_event_wordt_een_nette_fout(self) -> None:
+        def chat(system, turns, tools):
+            yield llm_events.Error("boom")
+
+        run = self.run_v2(self.entries["knwu-contact"], llm_fake.scripted_chat(chat))
+        self.assertEqual(run["error"], "boom")
+        self.assertEqual(run["antwoord"], "")
+
+    def test_check_entry_v2_assert_alleen_bypass_route(self) -> None:
+        base = {
+            "id": "x", "categorie": "knwu", "type": "standaard", "vraag": "V?",
+            "verwacht_antwoord": "U14", "bron": "doc.pdf", "taalniveau": "B2",
+        }
+        antwoord = "U14.\n\nBron: doc.pdf"
+        # v2: verwacht_route direct-verzet/router -> geen assert, route agent is ok
+        for expected in ("direct-verzet", "router"):
+            e = {**base, "verwacht_route": expected, "verwachte_agent": "club-agent"}
+            result = run_eval.check_entry(e, antwoord, [], route="agent", flow="v2")
+            self.assertTrue(result["route_ok"], expected)
+            self.assertTrue(result["agent_ok"], expected)  # agent-check vervalt in v2
+        # v2: verwacht_route bypass wordt wél geassert
+        e = {**base, "verwacht_route": "bypass"}
+        self.assertFalse(run_eval.check_entry(e, antwoord, [], route="agent", flow="v2")["route_ok"])
+        self.assertTrue(run_eval.check_entry(e, antwoord, [], route="bypass", flow="v2")["route_ok"])
+        # v1-gedrag ongewijzigd: mismatch faalt
+        e = {**base, "verwacht_route": "router"}
+        self.assertFalse(run_eval.check_entry(e, antwoord, [], route="bypass", flow="v1")["route_ok"])
+
+    def test_main_flow_v2_sluit_websearch_uit_en_ziet_flow_in_summary(self) -> None:
+        import tempfile
+
+        def chat(system, turns, tools):
+            yield llm_events.TextDelta("ok")
+            yield llm_events.Done()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with (
+                patch.object(run_eval, "load_dotenv"),
+                patch.dict(os.environ, {"MISTRAL_API_KEY": "key"}),
+                patch.object(sys, "argv", ["run_eval.py", "--flow", "v2"]),
+                patch.object(run_eval, "load_evalset", return_value=list(self.entries.values())),
+                patch.object(run_eval, "load_peildatum", return_value=PEILDATUM),
+                patch.object(run_eval, "load_selecties", return_value={}),
+                patch.object(run_eval, "EVAL_DIR", Path(tmp)),
+                patch.object(run_eval.knowledge_index, "ensure_index", return_value=False),
+                patch.object(run_eval, "build_v2_chat_fn", return_value=llm_fake.scripted_chat(chat)),
+            ):
+                run_eval.main()
+            data = json.loads((Path(tmp) / "last_run.json").read_text(encoding="utf-8"))
+            # per-flow archief: v2-run staat naast een eventuele v1-run
+            data_v2 = json.loads((Path(tmp) / "last_run_v2.json").read_text(encoding="utf-8"))
+            self.assertEqual(data_v2["summary"]["flow"], "v2")
+            self.assertFalse((Path(tmp) / "last_run_v1.json").exists())
+
+        self.assertEqual(data["summary"]["flow"], "v2")
+        self.assertEqual(
+            [s["id"] for s in data["summary"]["uitgesloten_voor_v2"]],
+            ["knwu-verzekering-dekking"],
+        )
+        ids = {r["id"] for r in data["resultaten"]}
+        self.assertNotIn("knwu-verzekering-dekking", ids)
+        self.assertEqual(len(ids), len(self.entries) - 1)
+        # bypass-entries blijven in v2 bypass (0 llm-calls) en krijgen first_output_ms
+        bypass = next(r for r in data["resultaten"] if r["id"] == "knwu-b1-overzicht-geboortejaar-2014")
+        self.assertEqual(bypass["route"], "bypass")
+        self.assertEqual(bypass["llm_calls"], 0)
+        self.assertIsNotNone(bypass["first_output_ms"])
+        # agent-entries draaien de turn-loop en krijgen first_output_ms mee
+        agent = next(r for r in data["resultaten"] if r["id"] == "knwu-categorie-jongen-2013")
+        self.assertEqual(agent["route"], "agent")
+        self.assertEqual(agent["llm_calls"], 1)
+        self.assertIsNotNone(agent["first_output_ms"])
+
+    def test_bron_v2_wordt_gebruikt_bij_flow_v2(self) -> None:
+        # #175: knwu-actuele-versie-titel20 heeft bron_v2 (v2 citeert het corpus-doc,
+        # geen websearch-bron in de Bron-regel)
+        e = self.entries["knwu-actuele-versie-titel20"]
+        self.assertEqual(e.get("bron_v2"), "TITEL_20-Jeugdwielrennen_20260921")
+        antwoord = (
+            "De leidende versie is van 21 september 2026; controleer via het kenniscentrum.\n\n"
+            "Bron: TITEL_20-Jeugdwielrennen_20260921 - ALGEMENE BEPALINGEN.md, versie 2026-09-21"
+        )
+        r_v2 = run_eval.check_entry(e, antwoord, [], route="agent", flow="v2")
+        self.assertTrue(r_v2["ok"], r_v2)
+        self.assertTrue(r_v2["bron_ok"])
+        self.assertEqual(r_v2["verwachte_bron"], "TITEL_20-Jeugdwielrennen_20260921")
+        # bij v1 geldt de originele (websearch-)bron en faalt dit corpus-antwoord
+        r_v1 = run_eval.check_entry(e, antwoord, [], route="direct-knwu", flow="v1")
+        self.assertFalse(r_v1["bron_ok"])
+        self.assertEqual(r_v1["verwachte_bron"], "kenniscentrum.knwu.nl/regelgeving")
+
+    def test_main_flow_v1_sluit_niets_uit(self) -> None:
+        import tempfile
+
+        gezien: list[str] = []
+
+        def fake_plan(entry, api_key, today, rules):
+            gezien.append(entry["id"])
+            return {
+                "route": "router", "route_reden": "via_router", "agent_id": "ag_router",
+                "lookup": None, "intake_ms": 0.0, "offer": None,
+            }
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with (
+                patch.object(run_eval, "load_dotenv"),
+                patch.dict(os.environ, {"MISTRAL_API_KEY": "key"}),
+                patch.object(sys, "argv", ["run_eval.py"]),
+                patch.object(run_eval, "load_evalset", return_value=list(self.entries.values())),
+                patch.object(run_eval, "load_peildatum", return_value=PEILDATUM),
+                patch.object(run_eval, "load_selecties", return_value={}),
+                patch.object(run_eval, "EVAL_DIR", Path(tmp)),
+                patch.object(run_eval, "plan_entry", side_effect=fake_plan),
+                patch.object(
+                    run_eval, "run_conversation",
+                    return_value={"antwoord": "", "trace": [], "error": ""},
+                ),
+            ):
+                run_eval.main()
+            data = json.loads((Path(tmp) / "last_run.json").read_text(encoding="utf-8"))
+            data_v1 = json.loads((Path(tmp) / "last_run_v1.json").read_text(encoding="utf-8"))
+            self.assertEqual(data_v1["summary"]["flow"], "v1")
+
+        self.assertEqual(data["summary"]["flow"], "v1")
+        self.assertEqual(data["summary"]["uitgesloten_voor_v2"], [])
+        self.assertIn("knwu-verzekering-dekking", gezien)  # v1 scoren mét websearch

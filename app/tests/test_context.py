@@ -6,9 +6,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import context  # noqa: E402
-import knwu_categories  # noqa: E402
-import message_recognition  # noqa: E402
+from web import context  # noqa: E402
+from domain import knwu_categories  # noqa: E402
+from domain import message_recognition  # noqa: E402
 
 RULES = knwu_categories.load_rules()
 NOVEMBER_2026 = date(2026, 11, 9)
@@ -314,6 +314,34 @@ def test_build_context_lines_birth_year_wins_over_age():
 def test_build_context_lines_no_age_no_extra_lines():
     lines = context.build_context_lines("Wanneer is het NK 2026?", NOVEMBER_2026, RULES, False)
     assert lines == [context.language_line("B1")]
+
+
+def test_message_context_lines_zonder_taal_en_datumregel():
+    # #175: de v2-flow zet taal + datum in de system prompt; de bericht-gebonden
+    # regels (categorie, geslacht, oude aanduidingen) gaan onder het user-bericht
+    message = "Mijn zoon (2015) rijdt in categorie 3"
+    lines = context.message_context_lines(message, NOVEMBER_2026, RULES)
+    assert lines == [
+        context.category_line(2015, NOVEMBER_2026, RULES),
+        context.gender_line("jongens"),
+        context.old_category_line(3, RULES),
+    ]
+    assert not any("taalniveau" in line for line in lines)
+    assert not any("Vandaag is het" in line for line in lines)
+
+
+def test_message_context_lines_leeg_zonder_triggers():
+    assert context.message_context_lines("Wanneer is het NK 2026?", NOVEMBER_2026, RULES) == []
+
+
+def test_build_context_lines_is_taal_datum_plus_message_regels():
+    message = "Welke versnelling mag een meisje geboren in 2015?"
+    lines = context.build_context_lines(message, NOVEMBER_2026, RULES, True, language_level="B2")
+    assert lines == [
+        context.language_line("B2"),
+        context.date_line(NOVEMBER_2026),
+        *context.message_context_lines(message, NOVEMBER_2026, RULES),
+    ]
 
 
 # --- geslacht uit het bericht ("zoon" is al een jongen; geen herhaalvraag) ---

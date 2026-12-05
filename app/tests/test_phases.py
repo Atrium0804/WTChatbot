@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import phases  # noqa: E402
+from web import phases  # noqa: E402
 
 
 def test_handoff_naar_knwu_agent_zet_knwu_fase():

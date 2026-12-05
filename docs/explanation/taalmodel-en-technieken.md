@@ -40,7 +40,7 @@ ertaan zijn prompt-engineering en worden via de eval-set gecheckt.
 Een model kan niet zelf rekenen of bestanden lezen. Met **tools** (ook: function calling)
 vraagt het model de app om een functie uit te voeren — bijvoorbeeld `bereken_verzet` — en
 krijgt het resultaat terug om in het antwoord te verwerken. De tool-definities en de
-uitvoering staan in `app/function_calls.py`; de rekentool zelf in `app/verzet_advies.py`.
+uitvoering staan in `app/web/function_calls.py`; de rekentool zelf in `app/domain/verzet_advies.py`.
 
 ## Streaming (SSE) en events
 
@@ -90,8 +90,8 @@ en sneller). In deze app via `PROMPT_CACHE_KEY` (staat standaard uit bij agent-c
 
 ## Webserver-zijde in het kort
 
-De app is een **FastAPI**-webserver (`app/main.py`): routes (`POST /chat`,
+De app is een **FastAPI**-webserver (`app/web/main.py`): routes (`POST /chat`,
 `POST /feedback`, `GET /healthz`, `GET /chat/status/{job_id}`), rate-limiting,
-security-headers en een SQLite-database (`app/store.py`). Draait als Docker-container
+security-headers en een SQLite-database (`app/feedback/store.py`). Draait als Docker-container
 achter een reverse proxy (NPM op de NAS, Caddy op de VPS-doel). Zonder API-key draait de
 app in **stub-mode** met gemarkeerde nenantwoorden, zodat je offline kunt ontwikkelen.

@@ -2,6 +2,9 @@
 # re-run na elke library-update). Spec: docs/reference/eval-set.md.
 # Wayfinder-ticket #13 (map #2).
 #
+# Top-level: `peildatum`, `selecties` (benoemde subsets van ids voor een
+# snelle run, draai met `run_eval.py --selectie <naam>`) en de lijst `evalset`.
+#
 # Schema per entry:
 #   id:                unieke code (bijv. regio-nk-kwalificatie)
 #   categorie:         knwu | regio | club
@@ -18,6 +21,9 @@
 #   bron:              Verwachte bron (documentnaam zonder extensie of URL),
 #                      alternatieven gescheiden door " | " — bij taalniveau B2
 #                      moet die in een "Bron:"-regel van het antwoord staan
+#   bron_v2:           (optioneel, #175) bron die bij `--flow v2` geldt in
+#                      plaats van `bron` (v2 heeft geen websearch; een online
+#                      bron mag dan niet als geraadpleegd in de Bron-regel)
 #   versiedatum:       Verwachte versie/datum van de bron
 #   verwacht_marker:   (optioneel, #47) bv. "[BRONCONFLICT]" — moet in de RUWE
 #                      agent-output staan (de proxy stript de marker voor de
@@ -80,6 +86,27 @@
 # seizoensafhankelijke categorieën niet vals falen. Werk hem alleen bij samen
 # met de verwachte antwoorden (bv. bij een seizoenwissel).
 peildatum: 2026-11-09
+
+# Benoemde selecties: subsets van entry-ids voor een snelle vergelijking zonder
+# de hele set te draaien (bv. v1 vs v2 op dezelfde vragen, #175). Draai met:
+#   python eval/run_eval.py --selectie <naam>
+#
+# `snel`: de 5 vragen met een stabiele doorlooptijd van circa 1-2 minuten
+# (1m09-2m07 over de beide bronnen: de volledige run in
+# "eval - Mistral large high.md", gecrosscheckt tegen eval/last_run.json).
+# De uitschieters ver boven de 2 min (6m43, 4m19, 3m22, 2m48 in de md; 4m30
+# voor knwu-categorie-jongen-2013 in last_run.json) zijn connection-/rate-
+# limit-artefacten, geen echte modeltijd; bypass-vragen (0 ms) zitten er
+# evenmin in — die hebben geen zin in een timingvergelijking. Alle 5 gaan via
+# een LLM-route (direct-knwu x2, direct-regio x2, direct-club x1) en dekken
+# de drie categorieën.
+selecties:
+  snel:
+    - knwu-actuele-versie-titel20   # 1m49 in de md, 2m02 in last_run.json
+    - knwu-inschrijfgeld-jeugd      # 1m32 in de md
+    - regio-hvh-kalender-2026       # 1m09 in de md, 2m07 in last_run.json
+    - regio-techniekwedstrijden-2026 # 1m20 in de md, 1m40 in last_run.json
+    - club-vertrouwenspersoon       # 1m21 in de md, 1m22 in last_run.json
 
 evalset:
   # --- KNWU ---
@@ -163,6 +190,9 @@ evalset:
     vraag: "Welke versie van Titel 20 Jeugdwielrennen is leidend en waar controleer ik dat?"
     verwacht_antwoord: "21 september 2026; kenniscentrum"
     bron: "kenniscentrum.knwu.nl/regelgeving"
+    # #175: bij flow=v2 is er geen websearch en mag een online bron niet als
+    # "geraadpleegd" in de Bron-regel — de v2-agent citeert het corpus-document
+    bron_v2: "TITEL_20-Jeugdwielrennen_20260921"
     versiedatum: "2026-09-21"
   - id: knwu-contact
     taalniveau: B2
@@ -307,6 +337,9 @@ evalset:
     vraag: "In welke KNWU-regio ligt WTC Woerden (Woerden, Utrecht)?"
     verwacht_antwoord: "Midden-Oost"
     bron: "knwu.nl/over-knwu/regios | kenniscentrum.knwu.nl"
+    # #175: bij flow=v2 is er geen websearch; de regio-indeling online is niet
+    # raadpleegbaar — de v2-agent leidt de regio af uit de MNC-corpusdocumenten
+    bron_v2: "MNC | Midden Nederland Competitie"
     versiedatum: "2026"
     # "Utrecht" viel uit verwacht_antwoord (staat al in de vraag)
   - id: regio-techniekwedstrijden-2026
@@ -408,7 +441,7 @@ evalset:
   # --- Verzetadvies (#147/#152, ADR-0010) ---
   # Alle fietsen zijn van een jongen geboren in 2011 (U17 Nieuweling, maximaal 7,68 m) met
   # banden 28-622, tenzij anders vermeld. De getallen staan vast in
-  # VerzetEvalsetTests (tests/test_run_eval.py) tegen app/verzet_advies.py; de
+  # VerzetEvalsetTests (tests/test_run_eval.py) tegen app/domain/verzet_advies.py; de
   # eval toetst route, function call en tekst. Het taalniveau is B1: de
   # bron staat dan niet in het antwoord, alleen de voetnoot.
   - id: verzet-voldoet

@@ -37,7 +37,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 APP_DIR = REPO_ROOT / "app"
 sys.path.insert(0, str(APP_DIR))
 
-import store  # noqa: E402  (app-module, pas na sys.path)
+from feedback import store  # noqa: E402  (app-module, pas na sys.path)
 
 DEFAULT_DB = APP_DIR / "data" / "wtchat.db"
 NAS_DEFAULT_PATH = "/volume1/docker/wtchatbot/data/wtchat.db"

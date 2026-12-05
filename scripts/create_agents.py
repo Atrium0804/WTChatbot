@@ -43,7 +43,7 @@ import sync_libraries
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parent / "app"))
-import function_calls  # noqa: E402  (schema van de function tools komt uit de app)
+from web import function_calls  # noqa: E402  (schema van de function tools komt uit de app)
 
 ARCHITECTURES_DIR = SCRIPT_DIR / "architectures"
 ACTIVE_POINTER_PATH = ARCHITECTURES_DIR / "active"
@@ -85,7 +85,7 @@ class AgentConfig(TypedDict, total=False):
     prompt_files: list[str]
     library: str | None
     websearch: bool
-    function_tools: list[str]  # namen van function tools uit app/function_calls.py
+    function_tools: list[str]  # namen van function tools uit app/web/function_calls.py
     handoffs: list[str]
     model: str  # optionele per-agent model-override (#83); default = config["model"]
     completion_args: dict  # optioneel, per sleutel over de globale completion_args heen (#144)
@@ -158,7 +158,7 @@ def build_tools(agent: AgentConfig, library_ids: dict[str, str]) -> list[dict]:
         tools.append({"type": "web_search"})
     for tool_name in agent.get("function_tools", []):
         if tool_name != function_calls.BEREKEN_VERZET:
-            raise ValueError(f"function tool '{tool_name}' is onbekend in app/function_calls.py")
+            raise ValueError(f"function tool '{tool_name}' is onbekend in app/web/function_calls.py")
         tools.append(function_calls.BEREKEN_VERZET_TOOL)
     return tools
 
@@ -344,7 +344,13 @@ def main() -> int:
     if not api_key:
         print("error: MISTRAL_API_KEY is not set; check .env", file=sys.stderr)
         return 2
-    client = Mistral(api_key=api_key)
+    # Agents-API bestaat alleen op de US-endpoint (api.eu.mistral.ai geeft 404
+    # op /v1/agents — geverifieerd 2026-12-04); chat completions (v2) gaan wel
+    # naar de EU, zie app/web/config.py
+    client = Mistral(
+        api_key=api_key,
+        server_url=os.environ.get("MISTRAL_SDK_SERVER_URL", "https://api.mistral.ai"),
+    )
     config_path = args.config or default_config_path()
     config = load_config(config_path)
     report: AgentReport = {"created": [], "updated": [], "errors": [], "agent_ids": {}}

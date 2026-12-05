@@ -30,9 +30,11 @@ from dotenv import load_dotenv
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "app"))
 
-import context  # noqa: E402  (app-module, pas na sys.path)
+from web import context  # noqa: E402  (app-module, pas na sys.path)
 
-API_BASE = "https://api.mistral.ai/v1"
+# Conversations/agents-API bestaat alleen op de US-endpoint (EU heeft geen
+# /v1/conversations — 404, geverifieerd 2026-12-04); zie app/web/config.py
+API_BASE = os.environ.get("MISTRAL_API_BASE", "https://api.mistral.ai/v1")
 TIMEOUT = 30
 MAX_LIST_PAGES = 10
 QUESTION_PREVIEW = 100

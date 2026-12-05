@@ -4,7 +4,7 @@ Het categorieoverzicht is de [deterministische bypass](../../GLOSSARY.md) die le
 
 ## Operaties
 
-Alle drie in `app/lookups.py`, puur (geen netwerk, geen LLM). Datum en regels worden geïnjecteerd.
+Alle drie in `app/domain/lookups.py`, puur (geen netwerk, geen LLM). Datum en regels worden geïnjecteerd.
 
 | Operatie | Invoer | Uitvoer |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ Alle drie in `app/lookups.py`, puur (geen netwerk, geen LLM). Datum en regels wo
 | `complete_with_intake(needs_input, intake_result, today, rules)` | alleen een `NeedsInputForBypass`; anders `TypeError` | `ReadyForBypass` \| `NeedsInputForBypass` \| `NotEligibleForBypass` |
 | `render_answer(ready, language_level)` | alleen een `ReadyForBypass`; anders `TypeError`. `language_level` `B1` of `B2` | markdown-antwoord |
 
-Aanroepers: `POST /chat` en `_run_chat_job` in `app/main.py`, `decide_route` in `app/intake.py`, `plan_entry` in `eval/run_eval.py`.
+Aanroepers: `POST /chat` en `_run_chat_job` in `app/web/main.py`, `decide_route` in `app/web/intake.py`, `plan_entry` in `eval/run_eval.py`.
 
 ## Beslissingen
 
@@ -100,7 +100,7 @@ Appdatum in jaar J. Het overzicht toont de twee seizoenen in deze volgorde. Dit 
 
 ## Lookup-toestand
 
-Per conversatie in het geheugen van de app (`lookup_states` in `app/main.py`), los van de feedbackgeschiedenis. Bewaart gevalideerde invoer, geen berekende regels of antwoordtekst.
+Per conversatie in het geheugen van de app (`lookup_states` in `app/web/main.py`), los van de feedbackgeschiedenis. Bewaart gevalideerde invoer, geen berekende regels of antwoordtekst.
 
 | Toestand | Inhoud |
 | --- | --- |
@@ -133,7 +133,7 @@ Per conversatie in het geheugen van de app (`lookup_states` in `app/main.py`), l
 
 ## Verzetdata
 
-`app/knwu_categories.json`, sectie `verzetten`:
+`app/domain/knwu_categories.json`, sectie `verzetten`:
 
 | Sleutel | Inhoud |
 | --- | --- |

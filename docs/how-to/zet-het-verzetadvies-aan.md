@@ -29,7 +29,7 @@ Maak de verzet-agent aan, koppel hem aan de app en controleer dat verzetvragen b
 
    ```powershell
    $env:LOCAL_DEBUG_TRACES = "1"
-   .\.venv\Scripts\python -m uvicorn main:app --app-dir app --host 127.0.0.1 --port 8000 --log-level info
+   .\.venv\Scripts\python -m uvicorn web.main:app --app-dir app --host 127.0.0.1 --port 8000 --log-level info
    ```
 
 ## Controle

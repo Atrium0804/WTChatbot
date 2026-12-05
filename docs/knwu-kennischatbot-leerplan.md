@@ -127,7 +127,7 @@ Bezoeker (publiek, anoniem) → clubsite (AllUnited) — iframe / ClubApp-webvie
 4. **Projectstructuur lokaal (VS Code)**:
    ```
    knwu-chatbot/
-     app/main.py          # FastAPI: /chat (SSE-streaming), /healthz
+     app/web/main.py          # FastAPI: /chat (SSE-streaming), /healthz
      app/ratelimit.py     # IP-hash based limiet (bijv. 10 vragen/uur)
      app/privacy.py       # 90-dagen retentie-purge, privacy-notitie
      Dockerfile

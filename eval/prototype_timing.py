@@ -34,7 +34,7 @@ PROTOTYPE_IDS = sys.argv[1:] or ["knwu-actuele-versie-titel20", "knwu-categorie-
 KNWU_DIR = EVAL_DIR.parent / "knowledge-documents" / "knwu"
 SMALL_MODEL = os.environ.get("PROTOTYPE_SMALL_MODEL", "mistral-small-latest")
 CHAT_URL = os.environ.get(
-    "MISTRAL_CHAT_COMPLETIONS_URL", "https://api.mistral.ai/v1/chat/completions"
+    "MISTRAL_CHAT_COMPLETIONS_URL", "https://api.eu.mistral.ai/v1/chat/completions"
 )
 TOP_K = 5
 
@@ -167,8 +167,8 @@ def main() -> int:
     if not api_key:
         print("MISTRAL_API_KEY ontbreekt")
         return 1
-    import context  # app-module, run_eval heeft sys.path al gezet
-    import knwu_categories
+    from web import context  # app-module, run_eval heeft sys.path al gezet
+    from domain import knwu_categories
 
     today = run_eval.load_peildatum(EVAL_DIR / "evalset.yaml")
     rules = knwu_categories.load_rules()

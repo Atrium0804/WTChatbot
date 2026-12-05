@@ -4,8 +4,12 @@ services:
   app:
     build: .
     env_file: .env
+    environment:
+      # v2-knowledge (FLOW=v2, #171/#172): corpus read-only in de container
+      - KNOWLEDGE_CORPUS_ROOT=/srv/knowledge-documents
     volumes:
       - ./data:/srv/app/data
+      - ../knowledge-documents:/srv/knowledge-documents:ro
     expose:
       - "8000"
     restart: unless-stopped
